@@ -86,6 +86,16 @@ namespace domovoi
         return builds.front();
     }
 
+    bool KnownBuild(const std::string& name)
+    {
+        const auto& builds = Builds();
+        std::string want = Lower(name);
+        for (size_t i = 0; i < builds.size(); ++i)
+            if (want == builds[i].key || want == std::to_string(i + 1))
+                return true;
+        return false;
+    }
+
     const std::vector<uint32_t>& GeneralPerks()
     {
         static const std::vector<uint32_t> perks = {kEducated, kComprehension, kToughness, kSwiftLearner,
@@ -171,35 +181,62 @@ namespace domovoi
 
     std::vector<ArmorChange> ChooseArmor(const std::vector<ArmorItem>& items, const ArmorRules& rules)
     {
+        const float margin = std::max(rules.margin, kMinMargin);
+        // What is worn, updated with each change so the head choice sees the body choice
+        std::vector<const ArmorItem*> worn;
+        for (const ArmorItem& item : items)
+            if (item.equipped)
+                worn.push_back(&item);
+
         std::vector<ArmorChange> changes;
         for (ArmorGroup group : {ArmorGroup::kBody, ArmorGroup::kHead})
         {
-            const ArmorItem* worn = nullptr;
             const ArmorItem* best = nullptr;
+            std::vector<const ArmorItem*> bestDisplaced;
+            float bestGain = 0;
             for (const ArmorItem& item : items)
             {
-                if (GroupOf(item.slots) != group)
+                if (item.equipped || GroupOf(item.slots) != group)
                     continue;
-                if (item.equipped)
-                {
-                    worn = &item;
-                    continue;
-                }
                 if (!item.playable || item.quest || item.factionGear)
                     continue;
                 if (item.powerArmor && !rules.powerArmorTraining)
                     continue;
-                if (!best || ArmorScore(item) > ArmorScore(*best) ||
-                    (ArmorScore(item) == ArmorScore(*best) && item.weight < best->weight))
+                std::vector<const ArmorItem*> displaced;
+                bool protectedPiece = false;
+                float displacedScore = 0;
+                for (const ArmorItem* w : worn)
+                {
+                    if (!(w->slots & item.slots))
+                        continue;
+                    displaced.push_back(w);
+                    displacedScore += ArmorScore(*w);
+                    if (w->quest || w->factionGear || w->enchanted)
+                        protectedPiece = true;
+                }
+                if (protectedPiece)
+                    continue;
+                float gain = ArmorScore(item) - displacedScore;
+                if (gain < margin)
+                    continue;
+                if (!best || gain > bestGain || (gain == bestGain && item.weight < best->weight))
+                {
                     best = &item;
+                    bestGain = gain;
+                    bestDisplaced = displaced;
+                }
             }
             if (!best)
                 continue;
-            if (worn && (worn->quest || worn->factionGear || worn->enchanted))
-                continue;
-            if (worn && ArmorScore(*best) < ArmorScore(*worn) + rules.margin)
-                continue;
-            changes.push_back({group, best->form, worn ? worn->form : 0});
+            const ArmorItem* replaced = nullptr;
+            for (const ArmorItem* d : bestDisplaced)
+                if (!replaced || ArmorScore(*d) > ArmorScore(*replaced))
+                    replaced = d;
+            changes.push_back({group, best->form, best->health, replaced ? replaced->form : 0});
+            std::erase_if(worn, [&](const ArmorItem* w) {
+                return std::find(bestDisplaced.begin(), bestDisplaced.end(), w) != bestDisplaced.end();
+            });
+            worn.push_back(best);
         }
         return changes;
     }

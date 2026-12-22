@@ -2,6 +2,7 @@
 
 #include "settings.h"
 
+#include <cctype>
 #include <cstdlib>
 
 #include <windows.h>
@@ -20,7 +21,11 @@ namespace domovoi
         bool Flag(const std::string& path, const char* section, const char* key, bool fallback)
         {
             std::string v = Read(path, section, key, fallback ? "1" : "0");
-            return !v.empty() && v[0] != '0';
+            for (char& c : v)
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (v.empty())
+                return fallback;
+            return !(v[0] == '0' || v == "false" || v == "off" || v == "no");
         }
     }
 

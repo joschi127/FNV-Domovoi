@@ -97,11 +97,15 @@ namespace domovoi
     };
     ArmorGroup GroupOf(uint32_t slots);
 
+    // True if <key> names a build (key or 1-based number); FindBuild falls back to the first build otherwise
+    bool KnownBuild(const std::string& key);
+
     struct ArmorRules
     {
         bool powerArmorTraining = false;
-        float margin = 1.0f;  // a new piece must score this much higher than the worn one
+        float margin = 1.0f;  // a new piece must score this much higher than what it displaces (at least kMinMargin)
     };
+    constexpr float kMinMargin = 0.1f;
 
     // The score a piece is compared by: damage threshold, scaled down when worn out, plus a little resistance
     float ArmorScore(const ArmorItem& item);
@@ -110,10 +114,13 @@ namespace domovoi
     {
         ArmorGroup group;
         uint32_t form;          // to equip
-        uint32_t replaces;      // worn now in that group (0: nothing)
+        float health;           // condition of the stack to equip (copies of one armor differ)
+        uint32_t replaces;      // the best worn piece it takes off (0: nothing)
     };
 
-    // What to put on: per group the best allowed piece, if it beats the worn one by the margin. A group whose worn
-    // piece is quest gear, faction gear or has a bonus effect is left alone (the player chose it).
+    // What to put on: body first, then head. A candidate takes off every worn piece whose slots overlap its own (as
+    // the game does); it is put on only if none of those is quest gear, faction gear or has a bonus effect (the
+    // player chose those) and it scores at least the margin more than all of them together. Into empty slots only
+    // pieces scoring at least the margin. Each stack (copy with its own condition) is its own item.
     std::vector<ArmorChange> ChooseArmor(const std::vector<ArmorItem>& items, const ArmorRules& rules);
 }

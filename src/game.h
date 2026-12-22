@@ -48,13 +48,14 @@ namespace domovoi::game
     bool AddPerk(uint32_t perk);
     // Level-up menu: 0 skills, 1 perks, 2 close (as its own Done button does)
     bool SetLevelUpPage(int page);
-    // Sets the menu's skill points to assign to 0 (after Domovoi spent them)
-    bool ClearLevelUpSkillPoints();
+    // Sets the skill points the open menu still offers (after Domovoi spent some or all of them)
+    bool SetLevelUpSkillPointsLeft(int left);
 
     // -------- Armor --------
     bool ReadArmor(std::vector<ArmorItem>& items, bool& powerArmorTraining);
-    // Asks the game to put <form> on; the game does it in the next frame, so check with Worn() a bit later
-    bool Equip(uint32_t form);
+    // Asks the game to put on the stack of <form> whose condition is nearest <health>; the game does it in the next
+    // frame, so check with Worn() a bit later
+    bool Equip(uint32_t form, float health);
     bool Worn(uint32_t form);
 
     // A form's name as the game shows it ("Leather Armor"); "?" if unknown

@@ -25,7 +25,7 @@ namespace domovoi
         void OnLeaveGame();
 
     private:
-        void HandleLevelUp();
+        void HandleLevelUp(int level);
         void Tidy(const char* why);
         void Say(const std::string& text);
         void Verify();
@@ -33,10 +33,11 @@ namespace domovoi
         SettingsFile m_ini;
         uint64_t m_frame = 0;
         int m_menu = 0;
-        uint64_t m_levelUpSince = 0;   // frame the level-up menu was first seen (0: not open)
-        bool m_levelUpDone = false;    // this menu was answered (or left to the player)
+        uint64_t m_levelUpSince = 0;   // frame the level-up menu for a new level was first seen (0: none)
+        int m_handledLevel = 0;        // the level whose menu was answered or left to the player (never twice)
         uint64_t m_tidyAt = 0;         // tidy up at the first calm moment from this frame on (0: nothing pending)
         const char* m_tidyWhy = "";
+        const char* m_tidyWanted = nullptr;  // a watched menu was open: tidy up once no menu is open any more
         uint64_t m_nextIniCheck = 0;
         std::string m_settingsLine;  // last settings logged (the file also changes when bTidyNow is reset)
         // Pieces asked for in the last tidy-up, checked a bit later (the game equips in the next frame)

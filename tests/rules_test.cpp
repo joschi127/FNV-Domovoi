@@ -210,6 +210,79 @@ namespace
         CHECK(ArmorScore(broken) < ArmorScore(worn));
     }
 
+    void ArmorCopiesAreSeparateStacks()
+    {
+        // Wearing armor B; armor A twice, as new and nearly broken: the new copy is put on, with its condition
+        ArmorItem worn = Piece(2, kSlotUpperBody, 8, true);
+        ArmorItem goodCopy = Piece(1, kSlotUpperBody, 12);
+        ArmorItem badCopy = Piece(1, kSlotUpperBody, 12);
+        badCopy.health = 0.1f;
+        auto changes = ChooseArmor({badCopy, worn, goodCopy}, {});
+        CHECK(changes.size() == 1);
+        CHECK(changes[0].form == 1 && changes[0].health == 1.0f && changes[0].replaces == 2);
+        // Wearing the broken copy: the good copy of the same armor replaces it
+        ArmorItem badWorn = badCopy;
+        badWorn.equipped = true;
+        changes = ChooseArmor({badWorn, goodCopy}, {});
+        CHECK(changes.size() == 1 && changes[0].form == 1 && changes[0].health == 1.0f);
+    }
+
+    void ArmorSuitWithHoodKeepsItsHood()
+    {
+        // A worn suit covers body and head: a helmet would take the whole suit off and is not worth it
+        ArmorItem suit = Piece(1, kSlotUpperBody | kSlotHead | kSlotHair, 12, true);
+        ArmorItem helmet = Piece(2, kSlotHat | kSlotHair, 4);
+        CHECK(ChooseArmor({suit, helmet}, {}).empty());
+        // A new suit with hood replaces body armor and the hat together only if better than both
+        ArmorItem body = Piece(3, kSlotUpperBody, 10, true);
+        ArmorItem hat = Piece(4, kSlotHat, 3, true);
+        ArmorItem hooded = Piece(5, kSlotUpperBody | kSlotHat, 12);
+        CHECK(ChooseArmor({body, hat, hooded}, {}).empty());  // 12 < 10 + 3 + margin
+        hooded.dt = 15;
+        auto changes = ChooseArmor({body, hat, hooded}, {});
+        CHECK(changes.size() == 1 && changes[0].form == 5 && changes[0].replaces == 3);
+    }
+
+    void ArmorKeepsBonusGlasses()
+    {
+        constexpr uint32_t kEyeglasses = 1u << 11;
+        ArmorItem glasses = Piece(1, kEyeglasses, 0, true);
+        glasses.enchanted = true;
+        ArmorItem helmetWithVisor = Piece(2, kSlotHead | kEyeglasses, 8);
+        ArmorItem hat = Piece(3, kSlotHat, 2);
+        auto changes = ChooseArmor({glasses, helmetWithVisor, hat}, {});
+        CHECK(changes.size() == 1 && changes[0].form == 3);  // the hat, not the visor over the glasses
+    }
+
+    void ArmorNoSwapOnEqualScore()
+    {
+        ArmorRules zero;
+        zero.margin = 0;
+        CHECK(ChooseArmor({Piece(1, kSlotUpperBody, 10, true), Piece(2, kSlotUpperBody, 10)}, zero).empty());
+        CHECK(ChooseArmor({Piece(1, kSlotUpperBody, 10), Piece(2, kSlotUpperBody, 10, true)}, zero).empty());
+    }
+
+    void ArmorEmptySlotNeedsProtection()
+    {
+        CHECK(ChooseArmor({Piece(1, kSlotHat, 0)}, {}).empty());  // a DT-0 hat is not put on
+        CHECK(ChooseArmor({Piece(1, kSlotHat, 2)}, {}).size() == 1);
+    }
+
+    void ArmorResistanceIsMinor()
+    {
+        ArmorItem resist = Piece(1, kSlotUpperBody, 0);
+        resist.dr = 10;  // percent
+        CHECK(ChooseArmor({Piece(2, kSlotUpperBody, 3, true), resist}, {}).empty());
+    }
+
+    void KnownBuilds()
+    {
+        CHECK(KnownBuild("Gunslinger"));
+        CHECK(KnownBuild("4"));
+        CHECK(!KnownBuild("gunslnger"));
+        CHECK(!KnownBuild("5"));
+    }
+
     void GroupsBySlots()
     {
         CHECK(GroupOf(kSlotUpperBody) == ArmorGroup::kBody);
@@ -238,6 +311,13 @@ int main()
         {"ArmorKeepsWhenNotBetterByMargin", ArmorKeepsWhenNotBetterByMargin},
         {"ArmorRespectsChoicesAndLimits", ArmorRespectsChoicesAndLimits},
         {"ArmorConditionCounts", ArmorConditionCounts},
+        {"ArmorCopiesAreSeparateStacks", ArmorCopiesAreSeparateStacks},
+        {"ArmorSuitWithHoodKeepsItsHood", ArmorSuitWithHoodKeepsItsHood},
+        {"ArmorKeepsBonusGlasses", ArmorKeepsBonusGlasses},
+        {"ArmorNoSwapOnEqualScore", ArmorNoSwapOnEqualScore},
+        {"ArmorEmptySlotNeedsProtection", ArmorEmptySlotNeedsProtection},
+        {"ArmorResistanceIsMinor", ArmorResistanceIsMinor},
+        {"KnownBuilds", KnownBuilds},
         {"GroupsBySlots", GroupsBySlots},
     };
     for (auto& [name, test] : tests)

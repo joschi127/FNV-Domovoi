@@ -13,6 +13,7 @@
 #include "nvse/NiTypes.h"
 
 #include <cmath>
+#include <cstring>
 #include <memory>
 
 // xNVSE's inline helpers (NVSEArrayVarInterface::Element) need the game's heap functions; xNVSE's own definitions
@@ -76,10 +77,14 @@ namespace domovoi::game
             g_functions[kMenuSkillPoints] = {"MenuSkillPoints", Fn("", "SetFunctionValue (GetLevelUpMenuPoints 0 0)")};
             g_functions[kMenuPerks] = {"MenuPerks", Fn("", "SetFunctionValue (GetLevelUpMenuPoints 1 0)")};
             g_functions[kPerks] = {"AvailablePerks", Fn("", "SetFunctionValue (player.GetAvailablePerks)")};
+            // Success = the rank went up (JIP HasPerkRank; the menu also offers rank 2 and up)
             g_functions[kAddPerk] = {"AddPerk", Fn("ref rPerk",
-                "player.AddPerk rPerk\nSetFunctionValue (player.HasPerk rPerk)")};
+                "int iBefore\nlet iBefore := player.HasPerkRank rPerk\nplayer.AddPerk rPerk\n"
+                "SetFunctionValue ((player.HasPerkRank rPerk) > iBefore)")};
             g_functions[kPage] = {"LevelUpPage", Fn("int iPage", "SetFunctionValue (SetLevelUpMenuCurrentPage iPage)")};
-            g_functions[kClearPoints] = {"ClearPoints", Fn("", "SetFunctionValue (SetLevelUpMenuPoints 0 0)")};
+            // The skill points the menu still offers (ShowOff, on the skill page)
+            g_functions[kClearPoints] = {"MenuPointsLeft", Fn("int iLeft",
+                "SetFunctionValue (SetLevelUpMenuPoints 0 iLeft)")};
             // Per armor in the inventory: form, slots, DT, DR, condition 0..1, value, weight, flags
             // (1 worn, 2 power armor, 4 quest, 8 playable, 16 object effect, 32 faction gear)
             g_functions[kArmor] = {"Armor", Fn("",
@@ -90,7 +95,7 @@ namespace domovoi::game
                 " let rBase := rItem.GetBaseObject\n"
                 " if GetObjectType rBase == 24\n"
                 "  let iFlags := 0\n"
-                "  if player.GetEquipped rBase\n   let iFlags += 1\n  endif\n"
+                "  if rItem.IsEquipped\n   let iFlags += 1\n  endif\n"
                 "  if IsPowerArmor rBase\n   let iFlags += 2\n  endif\n"
                 "  if IsQuestItem rBase\n   let iFlags += 4\n  endif\n"
                 "  if IsPlayable rBase\n   let iFlags += 8\n  endif\n"
@@ -105,7 +110,7 @@ namespace domovoi::game
                 "  ar_Append aOut rBase\n"
                 "  ar_Append aOut (GetEquipmentSlotsMask rBase)\n"
                 "  ar_Append aOut (GetArmorDT rBase)\n"
-                "  ar_Append aOut (GetArmorAR rBase)\n"
+                "  ar_Append aOut ((GetArmorAR rBase) / 100)\n"
                 "  ar_Append aOut fHealth\n"
                 "  ar_Append aOut (GetValue rBase)\n"
                 "  ar_Append aOut (GetWeight rBase)\n"
@@ -115,8 +120,20 @@ namespace domovoi::game
                 "SetFunctionValue aOut")};
             g_functions[kPowerArmorTraining] = {"PowerArmorTraining",
                 Fn("", "SetFunctionValue (player.HasPerk PowerArmorTraining)")};
-            g_functions[kEquip] = {"Equip", Fn("ref rItem",
-                "player.EquipItem rItem 0 1\nSetFunctionValue 1")};
+            // Puts on the stack of <rBase> whose condition is nearest <fHealth> (copies of one armor differ)
+            g_functions[kEquip] = {"Equip", Fn("ref rBase, float fHealth",
+                "ref rItem\nref rPick\nfloat fMax\nfloat fNow\nfloat fDiff\nfloat fBest\n"
+                "let fBest := 10\n"
+                "foreach rItem <- player\n"
+                " if rItem.GetBaseObject == rBase\n"
+                "  let fNow := 1\n"
+                "  let fMax := GetHealth rBase\n"
+                "  if fMax > 0\n   let fNow := (rItem.GetCurrentHealth) / fMax\n  endif\n"
+                "  let fDiff := abs (fNow - fHealth)\n"
+                "  if fDiff < fBest\n   let fBest := fDiff\n   let rPick := rItem\n  endif\n"
+                " endif\n"
+                "loop\n"
+                "if rPick\n rPick.EquipMe\n SetFunctionValue 1\nelse\n SetFunctionValue 0\nendif")};
             g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that
@@ -163,6 +180,17 @@ namespace domovoi::game
         {
             Script* script = g_functions[id].script;
             return script && Player() && form && g_script->CallFunction(script, Player(), nullptr, &result, 1, form);
+        }
+
+        bool CallFormFloat(Id id, Element& result, TESForm* form, float value)
+        {
+            // xNVSE reads a float argument from the bits of the pointer-sized slot
+            void* bits = nullptr;
+            static_assert(sizeof(float) <= sizeof(void*));
+            std::memcpy(&bits, &value, sizeof(float));
+            Script* script = g_functions[id].script;
+            return script && Player() && form &&
+                g_script->CallFunction(script, Player(), nullptr, &result, 2, form, bits);
         }
 
         double Number(Id id, double fallback)
@@ -297,10 +325,10 @@ namespace domovoi::game
         return CallInt(kPage, result, page) && result.GetNumber() != 0;
     }
 
-    bool ClearLevelUpSkillPoints()
+    bool SetLevelUpSkillPointsLeft(int left)
     {
         Element result;
-        return Call(kClearPoints, result) && result.GetNumber() != 0;
+        return CallInt(kClearPoints, result, left) && result.GetNumber() != 0;
     }
 
     bool ReadArmor(std::vector<ArmorItem>& items, bool& powerArmorTraining)
@@ -337,10 +365,10 @@ namespace domovoi::game
         return true;
     }
 
-    bool Equip(uint32_t form)
+    bool Equip(uint32_t form, float health)
     {
         Element result;
-        return CallForm(kEquip, result, LookupForm(form)) && result.GetNumber() > 0;
+        return CallFormFloat(kEquip, result, LookupForm(form), health) && result.GetNumber() > 0;
     }
 
     bool Worn(uint32_t form)
