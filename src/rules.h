@@ -1,0 +1,119 @@
+// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+//
+// The decisions, free of the game: which skills get the level-up points, which perk is taken, which armor is worn.
+// The plugin reads the game's state, asks these functions and applies the answer; the unit tests drive them directly.
+
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace domovoi
+{
+    // The 13 skills in the order of their actor value codes (Barter 32 .. Unarmed 44)
+    enum Skill : int
+    {
+        kBarter, kEnergyWeapons, kExplosives, kGuns, kLockpick, kMedicine, kMeleeWeapons, kRepair, kScience, kSneak,
+        kSpeech, kSurvival, kUnarmed, kSkillCount
+    };
+    constexpr int kSkillActorValueFirst = 32;
+    constexpr int kSkillMax = 100;
+    // Actor value names as scripts write them
+    extern const char* const kSkillNames[kSkillCount];
+    // Names a player reads ("Energy Weapons")
+    extern const char* const kSkillTitles[kSkillCount];
+
+    using Skills = std::array<int, kSkillCount>;
+
+    // One step of a build: raise <skill> to <target>
+    struct Stage
+    {
+        Skill skill;
+        int target;
+    };
+
+    struct Build
+    {
+        std::string key;    // INI value ("gunslinger")
+        std::string title;  // shown in messages
+        std::vector<Stage> stages;
+        std::vector<uint32_t> perks;  // wish list, FalloutNV.esm form IDs, most wanted first
+    };
+
+    // The four builds; the first is the default
+    const std::vector<Build>& Builds();
+    // The build for an INI value (key or 1-based number); the default for anything else
+    const Build& FindBuild(const std::string& name);
+
+    // Perks taken when the build's list has nothing the game offers now, most wanted first
+    const std::vector<uint32_t>& GeneralPerks();
+    // Perks never taken on the player's behalf (they open a menu of their own or are not "more of the same")
+    const std::vector<uint32_t>& NeverPerks();
+
+    struct Allocation
+    {
+        Skills add{};
+        int spent = 0;
+    };
+
+    // Spends <points> on the build: stage by stage (each up to its target), then the build's skills up to 100 in
+    // stage order, then the lowest other skill. <base> are the skills' base values now; nothing goes over 100.
+    Allocation AllocateSkillPoints(const Build& build, const Skills& base, int points);
+
+    // The first perk of the build's list the game offers, else of GeneralPerks(); 0 if none (the player picks).
+    // Perks of NeverPerks() are skipped even when listed.
+    uint32_t ChoosePerk(const Build& build, const std::vector<uint32_t>& available);
+
+    // -------- Armor --------
+
+    // Biped slot bits of the game (GetEquipmentSlotsMask)
+    constexpr uint32_t kSlotHead = 1u << 0, kSlotHair = 1u << 1, kSlotUpperBody = 1u << 2, kSlotHeadband = 1u << 9,
+                       kSlotHat = 1u << 10;
+
+    struct ArmorItem
+    {
+        uint32_t form = 0;
+        uint32_t slots = 0;
+        float dt = 0;       // damage threshold
+        float dr = 0;       // damage resistance
+        float health = 1;   // condition 0..1 (1 for items without condition)
+        int value = 0;
+        float weight = 0;
+        bool equipped = false;
+        bool powerArmor = false;
+        bool quest = false;
+        bool playable = true;
+        bool enchanted = false;   // has an object effect (skill or SPECIAL bonus)
+        bool factionGear = false; // in one of the game's faction gear lists (a disguise)
+    };
+
+    enum class ArmorGroup
+    {
+        kBody,
+        kHead,
+        kNone,
+    };
+    ArmorGroup GroupOf(uint32_t slots);
+
+    struct ArmorRules
+    {
+        bool powerArmorTraining = false;
+        float margin = 1.0f;  // a new piece must score this much higher than the worn one
+    };
+
+    // The score a piece is compared by: damage threshold, scaled down when worn out, plus a little resistance
+    float ArmorScore(const ArmorItem& item);
+
+    struct ArmorChange
+    {
+        ArmorGroup group;
+        uint32_t form;          // to equip
+        uint32_t replaces;      // worn now in that group (0: nothing)
+    };
+
+    // What to put on: per group the best allowed piece, if it beats the worn one by the margin. A group whose worn
+    // piece is quest gear, faction gear or has a bonus effect is left alone (the player chose it).
+    std::vector<ArmorChange> ChooseArmor(const std::vector<ArmorItem>& items, const ArmorRules& rules);
+}

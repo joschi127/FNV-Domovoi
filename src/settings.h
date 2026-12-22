@@ -1,0 +1,44 @@
+// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+//
+// Data\Config\Domovoi-NV.ini, read again whenever the file changes (so a future in-game menu only has to write it).
+
+#pragma once
+
+#include <string>
+
+namespace domovoi
+{
+    struct Settings
+    {
+        bool enabled = true;
+        bool messages = true;
+        // Character: spend level-up points and pick the perk
+        bool character = true;
+        std::string build = "gunslinger";
+        // Equip: wear the best body armor and headgear
+        bool equip = true;
+        float margin = 1.0f;
+        bool afterContainer = true;
+        bool afterBarter = true;
+        bool afterSleepWait = true;
+        // Test aids
+        bool tidyAfterLoad = false;
+        bool tidyNow = false;  // set to 1 to tidy up once; Domovoi writes it back to 0
+    };
+
+    class SettingsFile
+    {
+    public:
+        explicit SettingsFile(std::string path) : m_path(std::move(path)) {}
+        // Reads the file if it changed since the last read (or the first time); true if it did
+        bool Refresh();
+        const Settings& Get() const { return m_settings; }
+        void ClearTidyNow();
+        const std::string& Path() const { return m_path; }
+
+    private:
+        std::string m_path;
+        Settings m_settings;
+        unsigned long long m_stamp = ~0ull;
+    };
+}

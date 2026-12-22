@@ -1,0 +1,58 @@
+// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+
+#include "settings.h"
+
+#include <cstdlib>
+
+#include <windows.h>
+
+namespace domovoi
+{
+    namespace
+    {
+        std::string Read(const std::string& path, const char* section, const char* key, const char* fallback)
+        {
+            char value[128];
+            GetPrivateProfileStringA(section, key, fallback, value, sizeof(value), path.c_str());
+            return value;
+        }
+
+        bool Flag(const std::string& path, const char* section, const char* key, bool fallback)
+        {
+            std::string v = Read(path, section, key, fallback ? "1" : "0");
+            return !v.empty() && v[0] != '0';
+        }
+    }
+
+    bool SettingsFile::Refresh()
+    {
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        unsigned long long stamp = 0;
+        if (GetFileAttributesExA(m_path.c_str(), GetFileExInfoStandard, &data))
+            stamp = (static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) |
+                data.ftLastWriteTime.dwLowDateTime;
+        if (stamp == m_stamp)
+            return false;
+        m_stamp = stamp;
+        Settings s;  // defaults for whatever the file leaves out (or no file)
+        s.enabled = Flag(m_path, "General", "bEnabled", s.enabled);
+        s.messages = Flag(m_path, "General", "bMessages", s.messages);
+        s.character = Flag(m_path, "Character", "bEnabled", s.character);
+        s.build = Read(m_path, "Character", "sBuild", s.build.c_str());
+        s.equip = Flag(m_path, "Equip", "bEnabled", s.equip);
+        s.margin = static_cast<float>(std::atof(Read(m_path, "Equip", "fMargin", "1.0").c_str()));
+        s.afterContainer = Flag(m_path, "Equip", "bAfterContainer", s.afterContainer);
+        s.afterBarter = Flag(m_path, "Equip", "bAfterBarter", s.afterBarter);
+        s.afterSleepWait = Flag(m_path, "Equip", "bAfterSleepWait", s.afterSleepWait);
+        s.tidyAfterLoad = Flag(m_path, "Test", "bTidyAfterLoad", s.tidyAfterLoad);
+        s.tidyNow = Flag(m_path, "Test", "bTidyNow", s.tidyNow);
+        m_settings = s;
+        return true;
+    }
+
+    void SettingsFile::ClearTidyNow()
+    {
+        m_settings.tidyNow = false;
+        WritePrivateProfileStringA("Test", "bTidyNow", "0", m_path.c_str());
+    }
+}

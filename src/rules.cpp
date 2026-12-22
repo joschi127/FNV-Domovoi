@@ -1,0 +1,206 @@
+// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+
+#include "rules.h"
+
+#include <algorithm>
+#include <cctype>
+
+namespace domovoi
+{
+    const char* const kSkillNames[kSkillCount] = {"Barter", "EnergyWeapons", "Explosives", "Guns", "Lockpick",
+        "Medicine", "MeleeWeapons", "Repair", "Science", "Sneak", "Speech", "Survival", "Unarmed"};
+    const char* const kSkillTitles[kSkillCount] = {"Barter", "Energy Weapons", "Explosives", "Guns", "Lockpick",
+        "Medicine", "Melee Weapons", "Repair", "Science", "Sneak", "Speech", "Survival", "Unarmed"};
+
+    namespace
+    {
+        // FalloutNV.esm perk form IDs (editor IDs checked in the master)
+        constexpr uint32_t kEducated = 0x031DD8, kComprehension = 0x031DE1, kSwiftLearner = 0x031DD3,
+            kToughness = 0x031DE0, kStrongBack = 0x031DDE, kPackRat = 0x14609B, kLivingAnatomy = 0x146099,
+            kBetterCriticals = 0x031DBB, kFinesse = 0x094EC1, kQuickDraw = 0x1377FE, kRapidReload = 0x1377FD,
+            kLightStep = 0x031DB7, kFortuneFinder = 0x031DE3, kScrounger = 0x031DAA, kHunter = 0x135F18,
+            kLadyKiller = 0x094EB9, kBlackWidow = 0x094EB8, kConfirmedBachelor = 0x1361B4, kCowboy = 0x138562,
+            kGunslinger = 0x094EBB, kSniper = 0x031DB4, kCommando = 0x099827, kLaserCommander = 0x165789,
+            kPlasmaSpaz = 0x165AEF, kMeltdown = 0x14609A, kNerdRage = 0x044CA7, kSuperSlam = 0x14609E,
+            kPiercingStrike = 0x14609F, kSlayer = 0x165446, kStonewall = 0x165449, kNinja = 0x031DCC,
+            kMisterSandman = 0x031DAD, kSilentRunning = 0x031DB3, kInfiltrator = 0x044CB0, kRetention = 0x10F09E,
+            kTravelLight = 0x146096, kComputerWhiz = 0x031DC4, kIntenseTraining = 0x044CB1, kTag = 0x031DBD,
+            kAlmostPerfect = 0x044CA6;
+
+        std::string Lower(std::string s)
+        {
+            for (char& c : s)
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return s;
+        }
+
+        // Interleaved steps: every build skill reaches 25, then 50 ... so locks, terminals and speech checks of the
+        // early game open early, the way a player would spread the points
+        std::vector<Stage> Steps(std::initializer_list<Skill> main, std::initializer_list<Skill> side)
+        {
+            std::vector<Stage> steps;
+            for (int target : {25, 50, 75, 100})
+            {
+                for (Skill s : main)
+                    steps.push_back({s, target});
+                if (target <= 75)
+                    for (Skill s : side)
+                        steps.push_back({s, target - 10});
+            }
+            return steps;
+        }
+    }
+
+    const std::vector<Build>& Builds()
+    {
+        static const std::vector<Build> builds = {
+            {"gunslinger", "Gunslinger talker",
+                Steps({kGuns, kSpeech, kLockpick, kScience}, {kMedicine, kRepair}),
+                {kEducated, kComprehension, kLadyKiller, kBlackWidow, kConfirmedBachelor, kGunslinger, kCowboy,
+                    kRapidReload, kToughness, kFinesse, kBetterCriticals, kLivingAnatomy, kQuickDraw, kSniper}},
+            {"energy", "Energy weapons scientist",
+                Steps({kEnergyWeapons, kScience, kRepair, kMedicine}, {kSpeech, kLockpick}),
+                {kEducated, kComprehension, kLadyKiller, kBlackWidow, kConfirmedBachelor, kCommando, kNerdRage,
+                    kToughness, kPlasmaSpaz, kLaserCommander, kMeltdown, kFinesse, kBetterCriticals,
+                    kLivingAnatomy, kComputerWhiz}},
+            {"melee", "Melee tank",
+                Steps({kMeleeWeapons, kSurvival, kMedicine, kRepair}, {kBarter, kUnarmed}),
+                {kEducated, kToughness, kStrongBack, kSuperSlam, kPiercingStrike, kStonewall, kSlayer, kPackRat,
+                    kBetterCriticals, kLivingAnatomy, kNinja, kFinesse, kLadyKiller, kBlackWidow,
+                    kConfirmedBachelor}},
+            {"sniper", "Sneaking sniper",
+                Steps({kGuns, kSneak, kLockpick, kScience}, {kSurvival, kMedicine}),
+                {kEducated, kComprehension, kSniper, kCommando, kFinesse, kMisterSandman, kSilentRunning,
+                    kLightStep, kRapidReload, kBetterCriticals, kNinja, kToughness, kLivingAnatomy, kInfiltrator}},
+        };
+        return builds;
+    }
+
+    const Build& FindBuild(const std::string& name)
+    {
+        const auto& builds = Builds();
+        std::string want = Lower(name);
+        for (size_t i = 0; i < builds.size(); ++i)
+            if (want == builds[i].key || want == std::to_string(i + 1))
+                return builds[i];
+        return builds.front();
+    }
+
+    const std::vector<uint32_t>& GeneralPerks()
+    {
+        static const std::vector<uint32_t> perks = {kEducated, kComprehension, kToughness, kSwiftLearner,
+            kStrongBack, kPackRat, kLivingAnatomy, kBetterCriticals, kFinesse, kQuickDraw, kRapidReload,
+            kLightStep, kFortuneFinder, kScrounger, kHunter, kRetention, kTravelLight};
+        return perks;
+    }
+
+    const std::vector<uint32_t>& NeverPerks()
+    {
+        static const std::vector<uint32_t> perks = {kIntenseTraining, kTag, kAlmostPerfect};
+        return perks;
+    }
+
+    Allocation AllocateSkillPoints(const Build& build, const Skills& base, int points)
+    {
+        Allocation out;
+        Skills now = base;
+        auto give = [&](Skill s, int upTo) {
+            int room = std::min(upTo, kSkillMax) - now[s];
+            int n = std::min(points - out.spent, std::max(room, 0));
+            now[s] += n;
+            out.add[s] += n;
+            out.spent += n;
+        };
+        for (const Stage& stage : build.stages)
+        {
+            if (out.spent >= points)
+                return out;
+            give(stage.skill, stage.target);
+        }
+        // All stages reached: the build's skills to 100, in stage order
+        for (const Stage& stage : build.stages)
+        {
+            if (out.spent >= points)
+                return out;
+            give(stage.skill, kSkillMax);
+        }
+        // Everything of the build at 100: one point at a time to the lowest other skill
+        while (out.spent < points)
+        {
+            int lowest = -1;
+            for (int s = 0; s < kSkillCount; ++s)
+                if (now[s] < kSkillMax && (lowest < 0 || now[s] < now[lowest]))
+                    lowest = s;
+            if (lowest < 0)
+                break;  // all at 100
+            give(static_cast<Skill>(lowest), now[lowest] + 1);
+        }
+        return out;
+    }
+
+    uint32_t ChoosePerk(const Build& build, const std::vector<uint32_t>& available)
+    {
+        auto offered = [&](uint32_t perk) {
+            return std::find(available.begin(), available.end(), perk) != available.end() &&
+                std::find(NeverPerks().begin(), NeverPerks().end(), perk) == NeverPerks().end();
+        };
+        for (uint32_t perk : build.perks)
+            if (offered(perk))
+                return perk;
+        for (uint32_t perk : GeneralPerks())
+            if (offered(perk))
+                return perk;
+        return 0;
+    }
+
+    ArmorGroup GroupOf(uint32_t slots)
+    {
+        if (slots & kSlotUpperBody)
+            return ArmorGroup::kBody;
+        if (slots & (kSlotHead | kSlotHair | kSlotHeadband | kSlotHat))
+            return ArmorGroup::kHead;
+        return ArmorGroup::kNone;
+    }
+
+    float ArmorScore(const ArmorItem& item)
+    {
+        // Worn-out armor protects less; half of the threshold is kept at zero condition (assumption, see docs)
+        float condition = 0.5f + 0.5f * std::clamp(item.health, 0.0f, 1.0f);
+        return item.dt * condition + item.dr * 0.1f;
+    }
+
+    std::vector<ArmorChange> ChooseArmor(const std::vector<ArmorItem>& items, const ArmorRules& rules)
+    {
+        std::vector<ArmorChange> changes;
+        for (ArmorGroup group : {ArmorGroup::kBody, ArmorGroup::kHead})
+        {
+            const ArmorItem* worn = nullptr;
+            const ArmorItem* best = nullptr;
+            for (const ArmorItem& item : items)
+            {
+                if (GroupOf(item.slots) != group)
+                    continue;
+                if (item.equipped)
+                {
+                    worn = &item;
+                    continue;
+                }
+                if (!item.playable || item.quest || item.factionGear)
+                    continue;
+                if (item.powerArmor && !rules.powerArmorTraining)
+                    continue;
+                if (!best || ArmorScore(item) > ArmorScore(*best) ||
+                    (ArmorScore(item) == ArmorScore(*best) && item.weight < best->weight))
+                    best = &item;
+            }
+            if (!best)
+                continue;
+            if (worn && (worn->quest || worn->factionGear || worn->enchanted))
+                continue;
+            if (worn && ArmorScore(*best) < ArmorScore(*worn) + rules.margin)
+                continue;
+            changes.push_back({group, best->form, worn ? worn->form : 0});
+        }
+        return changes;
+    }
+}

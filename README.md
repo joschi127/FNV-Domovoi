@@ -1,0 +1,55 @@
+# Domovoi-NV
+
+A small helper for *Fallout: New Vegas* that takes the fiddly menu work off your hands, so you can keep playing
+(made with VR in mind, where menus are slow, but it works the same on a flat screen):
+
+- **Level-up**: when the level-up menu opens, Domovoi spends the skill points along a chosen build and picks a
+  perk from that build's list, then closes the menu and shows one line of what it did. If none of the offered
+  perks fits, the menu stays open on the perk page and you choose.
+- **Armor**: after you close a container, a trader or the sleep/wait menu, Domovoi puts on the best body armor and
+  headgear you carry (damage threshold and condition), when nothing is going on around you.
+
+It never touches faction disguises, quest items, armor with special effects you wear on purpose (for example a lab
+coat) or power armor without training. There is no ESP: nothing is added to your load order or your save.
+
+Named after the domovoi, the house spirit of Slavic folklore who quietly keeps things in order. A sibling of the
+Domovoi mod for *The Witcher 3*.
+
+## Requirements
+
+- *Fallout: New Vegas* 1.4.0.525 (Steam or GOG)
+- [xNVSE](https://github.com/xNVSE/NVSE) 6.2.6 or newer
+- [JohnnyGuitar NVSE](https://github.com/carxt/JohnnyGuitarNVSE) (perk list of the level-up menu)
+- [ShowOff xNVSE](https://github.com/Demorome/ShowOff-NVSE) (level-up menu points and pages)
+- [JIP LN NVSE](https://github.com/jazzisparis/JIP-LN-NVSE)
+
+## Install
+
+1. Copy `Domovoi-NV.dll` to `Data\NVSE\Plugins\`.
+2. Copy `data\Domovoi-NV.ini` to `Data\Config\Domovoi-NV.ini` and pick a build.
+
+Log: `Domovoi-NV.log` next to `FalloutNV.exe`.
+
+## Settings
+
+See [data/Domovoi-NV.ini](data/Domovoi-NV.ini). The file is read again whenever it changes, so an in-game menu
+(for example an optional MCM plugin that writes the same file) can be added later without changing the DLL.
+
+## Behaviour in detail
+
+[docs/behaviour.md](docs/behaviour.md); decisions in [docs/adr/](docs/adr/).
+
+## Build
+
+Visual Studio 2026 with CMake, 32-bit:
+
+```
+git submodule update --init
+cmake --preset x86
+cmake --build --preset release
+ctest --preset release
+```
+
+## Licence
+
+zlib, see [LICENSE](LICENSE). Developed with AI assistance.

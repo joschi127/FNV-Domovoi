@@ -1,0 +1,63 @@
+// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+//
+// Everything that touches the game. The plugin never writes game memory: it reads and acts through script functions
+// compiled once (xNVSE's NVSEScriptInterface), which call the game's, xNVSE's, JIP LN's, JohnnyGuitar's and
+// ShowOff's own commands, so it does what a player or a mod script could do.
+
+#pragma once
+
+#include "rules.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct NVSEInterface;
+
+namespace domovoi::game
+{
+    // Menu IDs (the game's menu types)
+    constexpr int kMenuInventory = 1002, kMenuContainer = 1008, kMenuDialog = 1009, kMenuSleepWait = 1012,
+                  kMenuLevelUp = 1027, kMenuBarter = 1053, kMenuVats = 1056;
+
+    // Takes the interfaces; false if xNVSE lacks them
+    bool Init(const NVSEInterface* nvse);
+
+    // Compiles the script functions once, the first time a game world is there (xNVSE does not allow it earlier).
+    // Returns how many failed to compile (each failure is logged and turns its module off).
+    int Prepare();
+    bool Prepared();
+
+    bool WorldLoaded();
+
+    // 0 when no menu is open, else the topmost menu's ID
+    int ActiveMenu();
+    // No menu, not in combat, alive, not sitting: a moment where tidying up does not get in the way
+    bool CalmMoment();
+    int PlayerLevel();
+
+    // -------- Level-up --------
+    bool ReadSkills(Skills& base);
+    // Raises a skill's base value by <add> the way SetAV does on the player (see docs/behaviour.md); returns the new
+    // base value or -1
+    int AddSkill(Skill skill, int add);
+    // The open level-up menu's points: skill points to assign, perks to assign (-1 when there is no menu)
+    int LevelUpSkillPoints();
+    int LevelUpPerks();
+    std::vector<uint32_t> AvailablePerks();
+    bool AddPerk(uint32_t perk);
+    // Level-up menu: 0 skills, 1 perks, 2 close (as its own Done button does)
+    bool SetLevelUpPage(int page);
+    // Sets the menu's skill points to assign to 0 (after Domovoi spent them)
+    bool ClearLevelUpSkillPoints();
+
+    // -------- Armor --------
+    bool ReadArmor(std::vector<ArmorItem>& items, bool& powerArmorTraining);
+    bool Equip(uint32_t form);
+
+    // A form's name as the game shows it ("Leather Armor"); "?" if unknown
+    std::string Name(uint32_t form);
+
+    // A line in the HUD's message area (where the game says "Quicksaving...")
+    void Message(const std::string& text);
+}
