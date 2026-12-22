@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace domovoi
 {
@@ -27,6 +28,7 @@ namespace domovoi
         void HandleLevelUp();
         void Tidy(const char* why);
         void Say(const std::string& text);
+        void Verify();
 
         SettingsFile m_ini;
         uint64_t m_frame = 0;
@@ -36,5 +38,14 @@ namespace domovoi
         uint64_t m_tidyAt = 0;         // tidy up at the first calm moment from this frame on (0: nothing pending)
         const char* m_tidyWhy = "";
         uint64_t m_nextIniCheck = 0;
+        std::string m_settingsLine;  // last settings logged (the file also changes when bTidyNow is reset)
+        // Pieces asked for in the last tidy-up, checked a bit later (the game equips in the next frame)
+        struct Pending
+        {
+            uint32_t form;
+            std::string text;
+        };
+        std::vector<Pending> m_pending;
+        uint64_t m_verifyAt = 0;
     };
 }

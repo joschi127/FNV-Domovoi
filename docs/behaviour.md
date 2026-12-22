@@ -22,6 +22,9 @@ Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medi
 
 - When: about half a second after a container, a trader or the sleep/wait menu closes, at the first calm moment
   (no menu, not in combat, alive, not sitting). Also on request (`bTidyNow=1`) or after loading (test option).
+- Armor is put on through the game's own equip command; the message comes about half a second later, once the
+  game shows the piece as worn (if the game refused it, only the log says so).
+- The first time faction armor is worn the game shows its own tutorial box; Domovoi never puts faction armor on.
 - What: two groups, body (upper body slot) and head (head, hair, hat, headband). Per group the best piece by
   damage threshold, scaled with condition (`DT × (0.5 + 0.5 × condition)`, damage resistance counts a tenth).
 - It changes only if the best piece is at least `fMargin` (1 DT) better than the worn one.
@@ -38,8 +41,9 @@ Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medi
 
 ## Assumptions and open questions (for the first tests)
 
-- Skills are raised with `SetAV` on the stored part of the skill (the same part the level-up menu raises). Checked
-  with save and load; whether the menu itself uses exactly this part is being verified.
+- Skills are raised with `SetAV` on the stored part of the skill. Checked in the game: the values stay over further
+  level-ups and over save and load. Not checked: that the menu's own Done writes exactly the same part (its skill
+  callback only updates the menu's display; the values are applied when the menu closes).
 - Perks are added with `AddPerk` before the menu closes; the menu then closes with page 2 (as Done).
 - Faction disguise detection relies on the game's `FactionGear…` lists of FalloutNV.esm.
 - The builds and perk lists are a first guess; a custom build in the INI would be a later step.

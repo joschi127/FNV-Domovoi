@@ -53,7 +53,9 @@ namespace domovoi::game
 
     // -------- Armor --------
     bool ReadArmor(std::vector<ArmorItem>& items, bool& powerArmorTraining);
+    // Asks the game to put <form> on; the game does it in the next frame, so check with Worn() a bit later
     bool Equip(uint32_t form);
+    bool Worn(uint32_t form);
 
     // A form's name as the game shows it ("Leather Armor"); "?" if unknown
     std::string Name(uint32_t form);

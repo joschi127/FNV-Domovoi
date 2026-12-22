@@ -17,6 +17,7 @@ namespace domovoi
         constexpr uint64_t kTidyDelayFrames = 30;    // after a menu closed, before armor is sorted out
         constexpr uint64_t kAfterLoadFrames = 180;
         constexpr uint64_t kIniCheckFrames = 120;
+        constexpr uint64_t kVerifyFrames = 20;
 
         std::string Signed(int n)
         {
@@ -37,6 +38,8 @@ namespace domovoi
         m_levelUpSince = 0;
         m_levelUpDone = false;
         m_tidyAt = 0;
+        m_pending.clear();
+        m_verifyAt = 0;
         if (m_ini.Get().enabled && m_ini.Get().tidyAfterLoad)
         {
             m_tidyAt = m_frame + kAfterLoadFrames;
@@ -49,6 +52,8 @@ namespace domovoi
         m_menu = 0;
         m_levelUpSince = 0;
         m_tidyAt = 0;
+        m_pending.clear();
+        m_verifyAt = 0;
     }
 
     void Domovoi::Tick()
@@ -60,10 +65,16 @@ namespace domovoi
             if (m_ini.Refresh())
             {
                 const Settings& s = m_ini.Get();
-                Log("settings: %s, messages %d, character %d (build %s), equip %d (margin %.1f; after container %d, "
-                    "barter %d, sleep/wait %d)", s.enabled ? "on" : "off", s.messages, s.character,
-                    FindBuild(s.build).key.c_str(), s.equip, s.margin, s.afterContainer, s.afterBarter,
-                    s.afterSleepWait);
+                char line[256];
+                std::snprintf(line, sizeof(line), "settings: %s, messages %d, character %d (build %s), equip %d "
+                    "(margin %.1f; after container %d, barter %d, sleep/wait %d)", s.enabled ? "on" : "off",
+                    s.messages, s.character, FindBuild(s.build).key.c_str(), s.equip, s.margin, s.afterContainer,
+                    s.afterBarter, s.afterSleepWait);
+                if (m_settingsLine != line)
+                {
+                    m_settingsLine = line;
+                    Log("%s", line);
+                }
             }
         }
         const Settings& s = m_ini.Get();
@@ -102,6 +113,9 @@ namespace domovoi
             if (s.character)
                 HandleLevelUp();
         }
+
+        if (m_verifyAt && m_frame >= m_verifyAt)
+            Verify();
 
         if (s.tidyNow && m_frame % kMenuCheckFrames == 5)
         {
@@ -215,14 +229,29 @@ namespace domovoi
                 continue;
             }
             char dt[64];
-            std::snprintf(dt, sizeof(dt), " (DT %.0f%s)", item ? item->dt : 0.0f, "");
+            std::snprintf(dt, sizeof(dt), " (DT %.0f)", item ? item->dt : 0.0f);
             std::string text = "wearing " + game::Name(c.form) + dt;
             if (old)
             {
                 std::snprintf(dt, sizeof(dt), " (DT %.0f)", old->dt);
                 text += " instead of " + game::Name(c.replaces) + dt;
             }
-            Say(text);
+            m_pending.push_back({c.form, text});
         }
+        if (!m_pending.empty())
+            m_verifyAt = m_frame + kVerifyFrames;
+    }
+
+    void Domovoi::Verify()
+    {
+        m_verifyAt = 0;
+        for (const Pending& p : m_pending)
+        {
+            if (game::Worn(p.form))
+                Say(p.text);
+            else
+                Log("tidy: %08X is not worn after equipping (the game refused it)", p.form);
+        }
+        m_pending.clear();
     }
 }

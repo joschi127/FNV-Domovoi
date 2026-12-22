@@ -45,7 +45,7 @@ namespace domovoi::game
         enum Id
         {
             kActiveMenu, kCalm, kLevel, kSkills, kMenuSkillPoints, kMenuPerks, kPerks, kAddPerk, kPage, kClearPoints,
-            kArmor, kPowerArmorTraining, kEquip, kName,
+            kArmor, kPowerArmorTraining, kEquip, kWorn, kName,
             kAddSkillFirst,  // one per skill
             kCount = kAddSkillFirst + kSkillCount
         };
@@ -116,7 +116,8 @@ namespace domovoi::game
             g_functions[kPowerArmorTraining] = {"PowerArmorTraining",
                 Fn("", "SetFunctionValue (player.HasPerk PowerArmorTraining)")};
             g_functions[kEquip] = {"Equip", Fn("ref rItem",
-                "player.EquipItem rItem 0 1\nSetFunctionValue (player.GetEquipped rItem)")};
+                "player.EquipItem rItem 0 1\nSetFunctionValue 1")};
+            g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that
             // part (base now minus base with it at 0) and set it to that plus <iAdd>, all in the same frame
@@ -340,6 +341,12 @@ namespace domovoi::game
     {
         Element result;
         return CallForm(kEquip, result, LookupForm(form)) && result.GetNumber() > 0;
+    }
+
+    bool Worn(uint32_t form)
+    {
+        Element result;
+        return CallForm(kWorn, result, LookupForm(form)) && result.GetNumber() > 0;
     }
 
     std::string Name(uint32_t form)
