@@ -183,6 +183,9 @@ namespace
         ArmorItem bonus = Piece(3, kSlotUpperBody, 1, true);
         bonus.enchanted = true;
         CHECK(ChooseArmor({bonus, better}, {}).empty());  // a lab coat stays on
+        ArmorItem armorWithEffect = Piece(9, kSlotUpperBody, 12, true);
+        armorWithEffect.enchanted = true;
+        CHECK(ChooseArmor({armorWithEffect, better}, {}).size() == 1);  // metal armor's effect does not pin it
 
         ArmorItem power = Piece(4, kSlotUpperBody, 30);
         power.powerArmor = true;

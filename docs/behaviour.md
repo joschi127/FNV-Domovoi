@@ -37,8 +37,11 @@ Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medi
   replaced by a helmet that is weaker than the suit. Into an empty slot only pieces scoring at least `fMargin`.
 - Never: pieces that are not playable, quest items, faction gear (the game's faction disguise lists), power armor
   without the Power Armor Training perk.
-- It never takes off a worn piece that is faction gear, a quest item or has special effects (lab coats, outfits with
-  skill bonuses, glasses with a bonus, …): a candidate that would displace one of those is skipped.
+- It never takes off a worn piece that is faction gear, a quest item, or clothing with an effect (DT below 5: lab
+  coats, outfits with skill bonuses, glasses with a bonus, …): a candidate that would displace one of those is
+  skipped. Armor with an effect (many of the game's armors have one, for example metal and power armor) is compared
+  like any other piece.
+- The condition of each copy comes from JIP `GetItemRefCurrentHealth` (1 when undamaged).
 - Armor is put on through the game's own equip command; the message comes about 20 frames later, once the game
   shows the piece as worn (if the game refused it, only the log says so).
 - The first time faction armor is worn the game shows its own tutorial box; Domovoi never puts faction armor on.

@@ -85,7 +85,7 @@ namespace domovoi
         bool powerArmor = false;
         bool quest = false;
         bool playable = true;
-        bool enchanted = false;   // has an object effect (skill or SPECIAL bonus)
+        bool enchanted = false;   // has an object effect (skill or SPECIAL bonus; many armors have one too)
         bool factionGear = false; // in one of the game's faction gear lists (a disguise)
     };
 
@@ -106,6 +106,9 @@ namespace domovoi
         float margin = 1.0f;  // a new piece must score this much higher than what it displaces (at least kMinMargin)
     };
     constexpr float kMinMargin = 0.1f;
+    // Worn clothing with an effect (DT below this: lab coat, outfits, glasses) is worn for the effect and never taken
+    // off; armor with an effect (many of the game's armors have one) is compared like any other
+    constexpr float kClothingMaxDT = 5.0f;
 
     // The score a piece is compared by: damage threshold, scaled down when worn out, plus a little resistance
     float ArmorScore(const ArmorItem& item);

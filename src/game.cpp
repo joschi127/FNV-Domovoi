@@ -104,9 +104,9 @@ namespace domovoi::game
                 "  if ListGetFormIndex FactionGearNVNCR rBase >= 0 || ListGetFormIndex FactionGearNVCaesar rBase >= 0"
                 " || ListGetFormIndex FactionGearNVGreatKhans rBase >= 0 || ListGetFormIndex FactionGearNVPowder rBase >= 0"
                 " || ListGetFormIndex FactionGearNVBrotherhood rBase >= 0\n   let iFlags += 32\n  endif\n"
-                "  let fMax := GetHealth rBase\n"
-                "  let fHealth := 1\n"
-                "  if fMax > 0\n   let fHealth := (rItem.GetCurrentHealth) / fMax\n  endif\n"
+                // JIP: the stack's condition as a share (1 when undamaged); xNVSE GetCurrentHealth gives the object's
+                // destruction health for armor
+                "  let fHealth := rItem.GetItemRefCurrentHealth 1\n"
                 "  ar_Append aOut rBase\n"
                 "  ar_Append aOut (GetEquipmentSlotsMask rBase)\n"
                 "  ar_Append aOut (GetArmorDT rBase)\n"
@@ -120,20 +120,26 @@ namespace domovoi::game
                 "SetFunctionValue aOut")};
             g_functions[kPowerArmorTraining] = {"PowerArmorTraining",
                 Fn("", "SetFunctionValue (player.HasPerk PowerArmorTraining)")};
-            // Puts on the stack of <rBase> whose condition is nearest <fHealth> (copies of one armor differ)
+            // Puts on the stack of <rBase> whose condition is nearest <fHealth> (copies of one armor differ). The
+            // inventory references of foreach are only valid inside the loop: find the best match, then equip it in
+            // a second loop.
             g_functions[kEquip] = {"Equip", Fn("ref rBase, float fHealth",
-                "ref rItem\nref rPick\nfloat fMax\nfloat fNow\nfloat fDiff\nfloat fBest\n"
+                "ref rItem\nfloat fNow\nfloat fDiff\nfloat fBest\nint iDone\n"
                 "let fBest := 10\n"
                 "foreach rItem <- player\n"
                 " if rItem.GetBaseObject == rBase\n"
-                "  let fNow := 1\n"
-                "  let fMax := GetHealth rBase\n"
-                "  if fMax > 0\n   let fNow := (rItem.GetCurrentHealth) / fMax\n  endif\n"
+                "  let fNow := rItem.GetItemRefCurrentHealth 1\n"
                 "  let fDiff := abs (fNow - fHealth)\n"
-                "  if fDiff < fBest\n   let fBest := fDiff\n   let rPick := rItem\n  endif\n"
+                "  if fDiff < fBest\n   let fBest := fDiff\n  endif\n"
                 " endif\n"
                 "loop\n"
-                "if rPick\n rPick.EquipMe\n SetFunctionValue 1\nelse\n SetFunctionValue 0\nendif")};
+                "foreach rItem <- player\n"
+                " if iDone == 0 && rItem.GetBaseObject == rBase\n"
+                "  let fNow := rItem.GetItemRefCurrentHealth 1\n"
+                "  if abs (fNow - fHealth) <= fBest + 0.001\n   rItem.EquipMe\n   let iDone := 1\n  endif\n"
+                " endif\n"
+                "loop\n"
+                "SetFunctionValue iDone")};
             g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that

@@ -246,6 +246,11 @@ namespace domovoi
             Log("tidy (%s): armor can't be read", why);
             return;
         }
+        for (const ArmorItem& i : items)
+            if (GroupOf(i.slots) != ArmorGroup::kNone)
+                Log("  armor %08X slots %X DT %.1f DR %.1f condition %.2f score %.2f%s%s%s%s%s", i.form, i.slots, i.dt,
+                    i.dr, i.health, ArmorScore(i), i.equipped ? " worn" : "", i.quest ? " quest" : "",
+                    i.factionGear ? " faction" : "", i.enchanted ? " effect" : "", i.playable ? "" : " unplayable");
         std::vector<ArmorChange> changes = ChooseArmor(items, rules);
         Log("tidy (%s): %zu armor pieces, %zu change(s)", why, items.size(), changes.size());
         for (const ArmorChange& c : changes)
