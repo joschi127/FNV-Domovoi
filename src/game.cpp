@@ -221,16 +221,17 @@ namespace domovoi::game
                 " endif\n"
                 "loop\n"
                 "SetFunctionValue aOut")};
-            // The weapon in hand and its rounds; with none in hand the rounds for rLast
-            // The weapon in hand and its rounds; with none in hand the rounds for rLast
+            // The weapon in hand and its rounds; with none in hand the rounds for rLast. (A variable named rW does not
+            // compile in xNVSE scripts, c109 w3.)
+            // The weapon in hand and its rounds; with none in hand the rounds for rLast. (A variable named rW does not
+            // compile in xNVSE scripts, c109 w3.)
             g_functions[kWeaponInHand] = {"WeaponInHand", Fn("ref rLast",
-                "array_var aOut\nref rW\nref rHeld\nref rAmmo\nref rA\nint iRounds\nint iN\nint iI\n"
+                "array_var aOut\nref rWeapon\nref rHeld\nref rAmmo\nref rA\nint iRounds\nint iN\nint iI\n"
                 "let rHeld := player.GetEquippedObject 5\n"
-                "let rW := rHeld\n"
-                "if rW == 0\n let rW := rLast\nendif\n"
+                "if rHeld\n let rWeapon := rHeld\nelse\n let rWeapon := rLast\nendif\n"
                 "let iRounds := -1\n"
-                "if rW\n"
-                + AmmoCount("rW") +
+                "if rWeapon\n"
+                + AmmoCount("rWeapon") +
                 "endif\n"
                 "let aOut := ar_Construct \"array\"\n"
                 "ar_Append aOut rHeld\n"

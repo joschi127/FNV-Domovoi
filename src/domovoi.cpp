@@ -55,7 +55,6 @@ namespace domovoi
         m_tidyWanted = nullptr;
         m_pending.clear();
         m_verifyAt = 0;
-        m_lastWeapon = 0;
         m_emptyTried = 0;
         m_weaponHoldUntil = 0;
     }
@@ -400,28 +399,23 @@ namespace domovoi
         // The menu seen up to 10 frames ago may be stale: look again (VATS and the Pip-Boy are menus too)
         if (game::ActiveMenu() != 0)
             return;
-        uint32_t form = 0;
+        uint32_t weapon = 0;
         int rounds = -1;
-        if (!game::WeaponInHand(m_lastWeapon, form, rounds))
+        // Only the weapon in hand: the game keeps an empty weapon in hand (c109), and a weapon the player put away
+        // is the player's choice
+        if (!game::WeaponInHand(0, weapon, rounds) || !weapon)
             return;
-        uint32_t weapon = form ? form : m_lastWeapon;
-        if (form)
-            m_lastWeapon = form;
-        if (!weapon || rounds != 0)
+        if (rounds != 0)
         {
             // The marker is only cleared when the weapon it names has ammo again: switching away from an empty X
             // and the player taking X back must not switch away again and again
-            if (weapon == m_emptyTried && rounds != 0)
+            if (weapon == m_emptyTried)
                 m_emptyTried = 0;
-            if (!form)
-                m_lastWeapon = 0;
             return;
         }
         if (m_emptyTried == weapon)
             return;
         m_emptyTried = weapon;
-        if (!form)
-            m_lastWeapon = 0;  // the game put it away: one try, then it is the player's choice again
         std::vector<WeaponItem> items;
         if (!game::ReadWeapons(items))
             return;
@@ -430,7 +424,7 @@ namespace domovoi
             return;
         LogWeapons(items);
         WeaponChange c = ChooseWeaponWithAmmo(items, *empty);
-        Log("weapons: %08X is out of ammo%s; %s", weapon, form ? "" : " and was put away",
+        Log("weapons: %08X is out of ammo; %s", weapon,
             c.form ? (c.otherKind ? "another of the same skill" : "another of the same kind") : "nothing to switch to");
         if (c.form)
             SwitchWeapon(c, items);

@@ -76,8 +76,8 @@ pistol, rifle, shotgun, melee weapon and so on stays.
 - **Out of ammo** (`bOutOfAmmo`): every few frames (no menu open, also in combat) Domovoi checks the ammo for the
   weapon in hand. When none is left (magazine and carried rounds; the rounds in the magazine are part of what you
   carry), it puts the best weapon of the same kind with any ammo in the hand; if there is none, the best weapon
-  with the same skill (for example a rifle when the last pistol is empty); else nothing. If the game itself put the
-  empty weapon away, Domovoi does the same once. Message: "out of ammo: 9mm Pistol -> .357 Magnum Revolver".
+  with the same skill (for example a rifle when the last pistol is empty); else nothing. (The game itself keeps an
+  empty weapon in hand.) Message: "out of ammo: 9mm Pistol -> .357 Magnum Revolver".
   It tries once per empty weapon, until that weapon has ammo again: if you take the empty weapon back, it stays in
   your hand. Not while a menu is open (Pip-Boy, VATS, dialogue).
 

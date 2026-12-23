@@ -52,7 +52,6 @@ namespace domovoi
         };
         std::vector<Pending> m_pending;
         uint64_t m_verifyAt = 0;
-        uint32_t m_lastWeapon = 0;        // weapon in hand at the last ammo check
         uint32_t m_emptyTried = 0;        // out-of-ammo switch already tried for this weapon (until it has ammo again)
         uint64_t m_weaponHoldUntil = 0;   // no switch to a better weapon before this time (GetTickCount64)
     };
