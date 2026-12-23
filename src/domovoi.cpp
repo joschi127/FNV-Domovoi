@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include <windows.h>
+
 namespace domovoi
 {
     namespace
@@ -19,6 +21,7 @@ namespace domovoi
         constexpr uint64_t kAfterLoadFrames = 180;
         constexpr uint64_t kIniCheckFrames = 120;
         constexpr uint64_t kVerifyFrames = 20;
+        constexpr uint64_t kAmmoCheckFrames = 10;
 
         std::string Signed(int n)
         {
@@ -52,6 +55,9 @@ namespace domovoi
         m_tidyWanted = nullptr;
         m_pending.clear();
         m_verifyAt = 0;
+        m_lastWeapon = 0;
+        m_emptyTried = 0;
+        m_weaponHoldUntil = 0;
     }
 
     void Domovoi::Tick()
@@ -63,11 +69,13 @@ namespace domovoi
             if (m_ini.Refresh())
             {
                 const Settings& s = m_ini.Get();
-                char line[256];
+                char line[384];
                 std::snprintf(line, sizeof(line), "settings: %s, messages %d, character %d (build %s%s), equip %d "
-                    "(margin %.1f; after container %d, barter %d, sleep/wait %d)", s.enabled ? "on" : "off",
+                    "(margin %.1f; after container %d, barter %d, sleep/wait %d), weapons %d (better %.2f, %d magazines, "
+                    "%d rounds, hold %d s, out of ammo %d)", s.enabled ? "on" : "off",
                     s.messages, s.character, s.build.c_str(), KnownBuild(s.build) ? "" : ": unknown, level-ups left "
-                    "to the player", s.equip, s.margin, s.afterContainer, s.afterBarter, s.afterSleepWait);
+                    "to the player", s.equip, s.margin, s.afterContainer, s.afterBarter, s.afterSleepWait, s.weapons,
+                    s.weaponBetter, s.weaponMinMagazines, s.weaponMinRounds, s.weaponHoldSeconds, s.weaponOutOfAmmo);
                 if (m_settingsLine != line)
                 {
                     m_settingsLine = line;
@@ -88,11 +96,12 @@ namespace domovoi
             if (menu != m_menu)
             {
                 m_menu = menu;
-                if (s.equip && menu == game::kMenuContainer && s.afterContainer)
+                const bool tidies = s.equip || s.weapons;
+                if (tidies && menu == game::kMenuContainer && s.afterContainer)
                     m_tidyWanted = "after a container";
-                else if (s.equip && menu == game::kMenuBarter && s.afterBarter)
+                else if (tidies && menu == game::kMenuBarter && s.afterBarter)
                     m_tidyWanted = "after trading";
-                else if (s.equip && menu == game::kMenuSleepWait && s.afterSleepWait)
+                else if (tidies && menu == game::kMenuSleepWait && s.afterSleepWait)
                     m_tidyWanted = "after sleeping or waiting";
                 // Container -> message box -> nothing, or barter -> dialogue -> nothing: tidy up once all are closed
                 if (menu == 0 && m_tidyWanted)
@@ -126,6 +135,10 @@ namespace domovoi
         if (m_verifyAt && m_frame >= m_verifyAt)
             Verify();
 
+        // Out of ammo: also in combat, as soon as the last round is gone (no menu open)
+        if (s.weapons && s.weaponOutOfAmmo && m_menu == 0 && m_frame % kAmmoCheckFrames == 3)
+            CheckAmmo();
+
         if (s.tidyNow && m_frame % kMenuCheckFrames == 5)
         {
             m_ini.ClearTidyNow();
@@ -138,6 +151,8 @@ namespace domovoi
             m_tidyAt = 0;
             if (s.equip)
                 Tidy(why);
+            if (s.weapons)
+                TidyWeapons(why);
         }
     }
 
@@ -293,5 +308,125 @@ namespace domovoi
                 Log("tidy: %08X is not worn after equipping (the game refused it)", p.form);
         }
         m_pending.clear();
+    }
+
+    namespace
+    {
+        std::string Dps(float dps)
+        {
+            char text[32];
+            std::snprintf(text, sizeof(text), " (%.0f DPS)", dps);
+            return text;
+        }
+
+        void LogWeapons(const std::vector<WeaponItem>& items)
+        {
+            for (const WeaponItem& w : items)
+                Log("  weapon %08X type %d skill %d%s%s DPS %.1f condition %.2f mods %X clip %d rounds %d%s%s%s",
+                    w.form, w.type, w.skill, w.projectiles > 1 ? " shotgun" : "", w.scoped ? " scoped" : "", w.dps,
+                    w.health, w.mods, w.clip, w.rounds, w.equipped ? " held" : "", w.quest ? " quest" : "",
+                    w.playable ? "" : " unplayable");
+        }
+
+        const WeaponItem* Held(const std::vector<WeaponItem>& items, uint32_t form)
+        {
+            const WeaponItem* found = nullptr;
+            for (const WeaponItem& w : items)
+                if (w.form == form && (w.equipped || !found))
+                    found = &w;
+            return found;
+        }
+    }
+
+    void Domovoi::SwitchWeapon(const WeaponChange& c, const std::vector<WeaponItem>& items)
+    {
+        const WeaponItem* to = nullptr;
+        for (const WeaponItem& w : items)
+            if (w.form == c.form && w.mods == c.mods && w.health == c.health)
+                to = &w;
+        const WeaponItem* from = Held(items, c.replaces);
+        if (!game::EquipWeapon(c.form, c.health, c.mods))
+        {
+            Log("weapons: equipping %08X failed", c.form);
+            return;
+        }
+        std::string text;
+        if (c.why == WeaponWhy::kOutOfAmmo)
+            text = "out of ammo: " + game::Name(c.replaces) + " -> " + game::Name(c.form);
+        else
+            text = "holding " + game::Name(c.form) + (to ? Dps(to->dps) : "") + " instead of " +
+                game::Name(c.replaces) + (from ? Dps(from->dps) : "");
+        m_pending.push_back({c.form, text});
+        m_verifyAt = m_frame + kVerifyFrames;
+        m_weaponHoldUntil = GetTickCount64() + static_cast<uint64_t>((std::max)(0, m_ini.Get().weaponHoldSeconds)) * 1000;
+    }
+
+    void Domovoi::TidyWeapons(const char* why)
+    {
+        if (GetTickCount64() < m_weaponHoldUntil)
+        {
+            Log("weapons (%s): a switch was made a short while ago; not now", why);
+            return;
+        }
+        std::vector<WeaponItem> items;
+        if (!game::ReadWeapons(items))
+        {
+            Log("weapons (%s): weapons can't be read", why);
+            return;
+        }
+        const WeaponItem* held = nullptr;
+        for (const WeaponItem& w : items)
+            if (w.equipped)
+                held = &w;
+        LogWeapons(items);
+        if (!held)
+        {
+            Log("weapons (%s): %zu weapons, none in hand", why, items.size());
+            return;
+        }
+        const Settings& s = m_ini.Get();
+        WeaponRules rules;
+        rules.better = s.weaponBetter;
+        rules.minMagazines = s.weaponMinMagazines;
+        rules.minRounds = s.weaponMinRounds;
+        WeaponChange c = ChooseBetterWeapon(items, *held, rules);
+        Log("weapons (%s): %zu weapons, %s", why, items.size(), c.form ? "a better one" : "keep the one in hand");
+        if (c.form)
+            SwitchWeapon(c, items);
+    }
+
+    void Domovoi::CheckAmmo()
+    {
+        uint32_t form = 0;
+        int rounds = -1;
+        if (!game::WeaponInHand(m_lastWeapon, form, rounds))
+            return;
+        uint32_t weapon = form ? form : m_lastWeapon;
+        if (form)
+            m_lastWeapon = form;
+        if (!weapon || rounds != 0)
+        {
+            m_emptyTried = 0;
+            if (!form)
+                m_lastWeapon = 0;
+            return;
+        }
+        if (m_emptyTried == weapon)
+            return;
+        m_emptyTried = weapon;
+        if (!form)
+            m_lastWeapon = 0;  // the game put it away: one try, then it is the player's choice again
+        std::vector<WeaponItem> items;
+        if (!game::ReadWeapons(items))
+            return;
+        const WeaponItem* empty = Held(items, weapon);
+        if (!empty)
+            return;
+        LogWeapons(items);
+        WeaponChange c = ChooseWeaponWithAmmo(items, *empty);
+        Log("weapons: %08X is out of ammo%s; %s", weapon, form ? "" : " and was put away",
+            c.form ? (c.otherKind ? "another of the same skill" : "another of the same kind") : "nothing to switch to");
+        if (c.form)
+            SwitchWeapon(c, items);
     }
 }

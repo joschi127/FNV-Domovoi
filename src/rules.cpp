@@ -3,6 +3,7 @@
 #include "rules.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 
 namespace domovoi
@@ -239,5 +240,92 @@ namespace domovoi
             worn.push_back(best);
         }
         return changes;
+    }
+
+    bool SameKind(const WeaponItem& a, const WeaponItem& b)
+    {
+        return a.type == b.type && (a.projectiles > 1) == (b.projectiles > 1) && a.scoped == b.scoped;
+    }
+
+    bool Throwable(int type)
+    {
+        return type == kGrenade || type == kMine || type == kLunchboxMine || type == kThrown;
+    }
+
+    namespace
+    {
+        bool SameStack(const WeaponItem& a, const WeaponItem& b)
+        {
+            return a.form == b.form && a.mods == b.mods && std::abs(a.health - b.health) < 0.001f;
+        }
+
+        // Usable at all: playable, not broken, not used up when thrown
+        bool Usable(const WeaponItem& w)
+        {
+            return w.playable && !Throwable(w.type) && w.health > 0.0f;
+        }
+
+        WeaponChange Change(const WeaponItem& to, const WeaponItem& from, WeaponWhy why)
+        {
+            WeaponChange c;
+            c.form = to.form;
+            c.health = to.health;
+            c.mods = to.mods;
+            c.replaces = from.form;
+            c.why = why;
+            return c;
+        }
+
+        // Of the usable weapons passing <fits>, not <current>'s own stack: the one with the most damage per second
+        // (ties: the lighter one)
+        template <typename Fits>
+        const WeaponItem* Best(const std::vector<WeaponItem>& items, const WeaponItem& current, Fits fits)
+        {
+            const WeaponItem* best = nullptr;
+            for (const WeaponItem& w : items)
+            {
+                if (!Usable(w) || SameStack(w, current) || !fits(w))
+                    continue;
+                if (!best || w.dps > best->dps || (w.dps == best->dps && w.weight < best->weight))
+                    best = &w;
+            }
+            return best;
+        }
+    }
+
+    WeaponChange ChooseBetterWeapon(const std::vector<WeaponItem>& items, const WeaponItem& current,
+        const WeaponRules& rules)
+    {
+        if (!current.form || Throwable(current.type))
+            return {};
+        const float share = std::max(rules.better, 0.0f);
+        const WeaponItem* best = Best(items, current, [&](const WeaponItem& w) {
+            if (!SameKind(w, current) || w.dps < current.dps * (1.0f + share) || w.dps <= current.dps)
+                return false;
+            if (w.rounds < 0)
+                return true;
+            int need = std::max(rules.minMagazines * std::max(w.clip, 1), rules.minRounds);
+            return w.rounds >= need;
+        });
+        return best ? Change(*best, current, WeaponWhy::kBetter) : WeaponChange{};
+    }
+
+    WeaponChange ChooseWeaponWithAmmo(const std::vector<WeaponItem>& items, const WeaponItem& current)
+    {
+        if (!current.form || Throwable(current.type) || current.rounds != 0)
+            return {};
+        const WeaponItem* best = Best(items, current, [&](const WeaponItem& w) {
+            return w.rounds != 0 && SameKind(w, current);
+        });
+        if (best)
+            return Change(*best, current, WeaponWhy::kOutOfAmmo);
+        if (current.skill < 0)
+            return {};
+        best = Best(items, current, [&](const WeaponItem& w) { return w.rounds != 0 && w.skill == current.skill; });
+        if (!best)
+            return {};
+        WeaponChange c = Change(*best, current, WeaponWhy::kOutOfAmmo);
+        c.otherKind = true;
+        return c;
     }
 }

@@ -8,6 +8,9 @@ A small helper for *Fallout: New Vegas* that takes the fiddly menu work off your
   perks fits, the menu stays open on the perk page and you choose.
 - **Armor**: after you close a container, a trader or the sleep/wait menu, Domovoi puts on the best body armor and
   headgear you carry (damage threshold and condition), when nothing is going on around you.
+- **Weapons**: at the same moments it puts a clearly better weapon of the same kind in your hand (a better pistol
+  for your pistol, with enough ammo for it), and when the ammo for the weapon in your hand runs out it switches
+  right away, also in a fight, to the best weapon of the same kind that still has ammo.
 
 It never touches faction disguises, quest items, armor with special effects you wear on purpose (for example a lab
 coat) or power armor without training. There is no ESP: nothing is added to your load order or your save.
@@ -19,9 +22,10 @@ Domovoi mod for *The Witcher 3*.
 
 - *Fallout: New Vegas* 1.4.0.525 (Steam or GOG)
 - [xNVSE](https://github.com/xNVSE/NVSE) 6.2.6 or newer
-- [JohnnyGuitar NVSE](https://github.com/carxt/JohnnyGuitarNVSE) (perk list of the level-up menu)
+- [JohnnyGuitar NVSE](https://github.com/carxt/JohnnyGuitarNVSE) (perk list of the level-up menu, weapon damage per
+  second)
 - [ShowOff xNVSE](https://github.com/Demorome/ShowOff-NVSE) (level-up menu points and pages)
-- [JIP LN NVSE](https://github.com/jazzisparis/JIP-LN-NVSE)
+- [JIP LN NVSE](https://github.com/jazzisparis/JIP-LN-NVSE) (item condition, weapon damage, weapon mods)
 
 ## Install
 

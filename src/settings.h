@@ -21,6 +21,13 @@ namespace domovoi
         bool afterContainer = true;
         bool afterBarter = true;
         bool afterSleepWait = true;
+        // Weapons: a better one of the same kind, and another one when the ammo runs out
+        bool weapons = true;
+        float weaponBetter = 0.15f;
+        int weaponMinMagazines = 3;
+        int weaponMinRounds = 20;
+        int weaponHoldSeconds = 120;
+        bool weaponOutOfAmmo = true;
         // Test aids
         bool tidyAfterLoad = false;
         bool tidyNow = false;  // set to 1 to tidy up once; Domovoi writes it back to 0

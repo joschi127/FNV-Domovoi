@@ -295,6 +295,134 @@ namespace
         CHECK(GroupOf(1u << 11) == ArmorGroup::kNone);  // eyeglasses
         CHECK(GroupOf(0) == ArmorGroup::kNone);
     }
+
+    WeaponItem Gun(uint32_t form, int type, float dps, int rounds, int clip = 10)
+    {
+        WeaponItem w;
+        w.form = form;
+        w.type = type;
+        w.skill = type == kPistolEnergy || type == kRifleEnergy ? kEnergyWeapons : kGuns;
+        w.dps = dps;
+        w.rounds = rounds;
+        w.clip = clip;
+        return w;
+    }
+
+    void WeaponBetterSameKind()
+    {
+        WeaponItem cur = Gun(1, kPistol, 20, 100, 7);
+        cur.equipped = true;
+        std::vector<WeaponItem> items = {cur, Gun(2, kPistol, 30, 100, 7), Gun(3, kRifle, 60, 100), Gun(4, kPistol, 25, 100, 7)};
+        WeaponChange c = ChooseBetterWeapon(items, cur, WeaponRules{});
+        CHECK(c.form == 2);
+        CHECK(c.replaces == 1);
+        CHECK(c.why == WeaponWhy::kBetter);
+    }
+
+    void WeaponToleranceKeepsCurrent()
+    {
+        WeaponItem cur = Gun(1, kPistol, 20, 100, 7);
+        std::vector<WeaponItem> items = {cur, Gun(2, kPistol, 22.9f, 100, 7)};
+        CHECK(ChooseBetterWeapon(items, cur, WeaponRules{}).form == 0);
+        items[1].dps = 23.0f;
+        CHECK(ChooseBetterWeapon(items, cur, WeaponRules{}).form == 2);
+    }
+
+    void WeaponNeedsEnoughAmmo()
+    {
+        WeaponItem cur = Gun(1, kPistol, 20, 100, 7);
+        // 3 magazines of 12 = 36, but at least 20
+        std::vector<WeaponItem> items = {cur, Gun(2, kPistol, 40, 35, 12)};
+        CHECK(ChooseBetterWeapon(items, cur, WeaponRules{}).form == 0);
+        items[1].rounds = 36;
+        CHECK(ChooseBetterWeapon(items, cur, WeaponRules{}).form == 2);
+        items[1] = Gun(2, kPistol, 40, 19, 5);  // 3 x 5 = 15 < 20
+        CHECK(ChooseBetterWeapon(items, cur, WeaponRules{}).form == 0);
+        items[1].rounds = 20;
+        CHECK(ChooseBetterWeapon(items, cur, WeaponRules{}).form == 2);
+    }
+
+    void WeaponKindsStayApart()
+    {
+        WeaponItem sniper = Gun(1, kRifle, 30, 100, 5);
+        sniper.scoped = true;
+        WeaponItem shotgun = Gun(2, kRifle, 90, 100, 2);
+        shotgun.projectiles = 7;
+        WeaponItem hunting = Gun(3, kRifle, 60, 100, 5);
+        WeaponItem scopedMod = Gun(4, kRifle, 40, 100, 5);
+        scopedMod.scoped = true;
+        std::vector<WeaponItem> items = {sniper, shotgun, hunting, scopedMod};
+        CHECK(ChooseBetterWeapon(items, sniper, WeaponRules{}).form == 4);
+        CHECK(ChooseBetterWeapon(items, hunting, WeaponRules{}).form == 0);
+        CHECK(!SameKind(sniper, hunting));
+        CHECK(!SameKind(hunting, shotgun));
+    }
+
+    void WeaponStacksAndCondition()
+    {
+        WeaponItem cur = Gun(1, kPistol, 15, 100, 7);
+        cur.health = 0.3f;
+        WeaponItem fresh = cur;
+        fresh.health = 1.0f;
+        fresh.dps = 20;
+        WeaponItem broken = cur;
+        broken.health = 0.0f;
+        broken.dps = 50;
+        std::vector<WeaponItem> items = {cur, fresh, broken};
+        WeaponChange c = ChooseBetterWeapon(items, cur, WeaponRules{});
+        CHECK(c.form == 1);
+        CHECK(c.health == 1.0f);
+        // the same stack is never "better" than itself
+        CHECK(ChooseBetterWeapon({cur}, cur, WeaponRules{}).form == 0);
+    }
+
+    void WeaponMeleeNeedsNoAmmo()
+    {
+        WeaponItem knife = Gun(1, kMeleeOneHand, 10, -1);
+        knife.skill = kMeleeWeapons;
+        WeaponItem machete = Gun(2, kMeleeOneHand, 15, -1);
+        machete.skill = kMeleeWeapons;
+        CHECK(ChooseBetterWeapon({knife, machete}, knife, WeaponRules{}).form == 2);
+        CHECK(ChooseWeaponWithAmmo({knife, machete}, knife).form == 0);
+    }
+
+    void WeaponOutOfAmmo()
+    {
+        WeaponItem cur = Gun(1, kPistol, 30, 0, 7);
+        std::vector<WeaponItem> items = {cur, Gun(2, kPistol, 10, 5, 7), Gun(3, kPistol, 20, 2, 7),
+            Gun(4, kPistol, 50, 0, 7), Gun(5, kRifle, 80, 100)};
+        WeaponChange c = ChooseWeaponWithAmmo(items, cur);
+        CHECK(c.form == 3);  // best of the same kind with any ammo, however little
+        CHECK(c.why == WeaponWhy::kOutOfAmmo);
+        CHECK(!c.otherKind);
+        // nothing of the same kind: same skill
+        items = {cur, Gun(4, kPistol, 50, 0, 7), Gun(5, kRifle, 80, 100), Gun(6, kRifleEnergy, 90, 100)};
+        c = ChooseWeaponWithAmmo(items, cur);
+        CHECK(c.form == 5);
+        CHECK(c.otherKind);
+        // nothing with the same skill: none
+        items = {cur, Gun(6, kRifleEnergy, 90, 100)};
+        CHECK(ChooseWeaponWithAmmo(items, cur).form == 0);
+        // ammo left: no out-of-ammo change
+        cur.rounds = 3;
+        CHECK(ChooseWeaponWithAmmo({cur, Gun(5, kRifle, 80, 100)}, cur).form == 0);
+    }
+
+    void WeaponThrowablesLeftAlone()
+    {
+        WeaponItem grenade = Gun(1, kGrenade, 100, 5);
+        grenade.skill = kExplosives;
+        WeaponItem mine = Gun(2, kMine, 200, 5);
+        mine.skill = kExplosives;
+        WeaponItem launcher = Gun(3, kLauncher, 300, 0, 1);
+        launcher.skill = kExplosives;
+        CHECK(ChooseBetterWeapon({grenade, mine}, grenade, WeaponRules{}).form == 0);
+        CHECK(ChooseWeaponWithAmmo({launcher, grenade, mine}, launcher).form == 0);
+        WeaponItem unplayable = Gun(4, kPistol, 99, 100, 7);
+        unplayable.playable = false;
+        WeaponItem cur = Gun(5, kPistol, 10, 100, 7);
+        CHECK(ChooseBetterWeapon({cur, unplayable}, cur, WeaponRules{}).form == 0);
+    }
 }
 
 int main()
@@ -322,6 +450,14 @@ int main()
         {"ArmorResistanceIsMinor", ArmorResistanceIsMinor},
         {"KnownBuilds", KnownBuilds},
         {"GroupsBySlots", GroupsBySlots},
+        {"WeaponBetterSameKind", WeaponBetterSameKind},
+        {"WeaponToleranceKeepsCurrent", WeaponToleranceKeepsCurrent},
+        {"WeaponNeedsEnoughAmmo", WeaponNeedsEnoughAmmo},
+        {"WeaponKindsStayApart", WeaponKindsStayApart},
+        {"WeaponStacksAndCondition", WeaponStacksAndCondition},
+        {"WeaponMeleeNeedsNoAmmo", WeaponMeleeNeedsNoAmmo},
+        {"WeaponOutOfAmmo", WeaponOutOfAmmo},
+        {"WeaponThrowablesLeftAlone", WeaponThrowablesLeftAlone},
     };
     for (auto& [name, test] : tests)
     {

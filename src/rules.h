@@ -126,4 +126,68 @@ namespace domovoi
     // player chose those) and it scores at least the margin more than all of them together. Into empty slots only
     // pieces scoring at least the margin. Each stack (copy with its own condition) is its own item.
     std::vector<ArmorChange> ChooseArmor(const std::vector<ArmorItem>& items, const ArmorRules& rules);
+
+    // -------- Weapons --------
+
+    // GetWeaponType of the game
+    enum WeaponType : int
+    {
+        kHandToHand, kMeleeOneHand, kMeleeTwoHand, kPistol, kPistolEnergy, kRifle, kRifleAutomatic, kRifleEnergy,
+        kHeavy, kLauncher, kGrenade, kMine, kLunchboxMine, kThrown
+    };
+
+    struct WeaponItem
+    {
+        uint32_t form = 0;
+        int type = kPistol;
+        int skill = -1;           // Skill index (-1: none the game names)
+        int projectiles = 1;      // more than one: a shotgun
+        bool scoped = false;      // built-in scope or an installed scope mod
+        float dps = 0;            // damage per second as the game works it out (condition, mods, skills, perks)
+        float health = 1;         // condition 0..1
+        uint32_t mods = 0;        // installed weapon mods (bits 1, 2, 4), part of what makes a stack
+        int clip = 0;             // rounds per magazine
+        int rounds = -1;          // rounds of usable ammo carried (all ammo types the weapon takes); -1: needs none
+        float weight = 0;
+        bool equipped = false;
+        bool quest = false;
+        bool playable = true;
+    };
+
+    // Same kind: the game's weapon type, and shotgun or not, and scoped or not (a sniper rifle is never swapped for a
+    // shotgun or an unscoped rifle)
+    bool SameKind(const WeaponItem& a, const WeaponItem& b);
+    // Grenades, mines and thrown weapons are used up: never chosen, never replaced
+    bool Throwable(int type);
+
+    struct WeaponRules
+    {
+        float better = 0.15f;  // a weapon of the same kind must do this share more damage per second
+        int minMagazines = 3;  // and come with ammo for this many magazines
+        int minRounds = 20;    // but at least this many rounds
+    };
+
+    enum class WeaponWhy
+    {
+        kBetter,
+        kOutOfAmmo,
+    };
+
+    struct WeaponChange
+    {
+        uint32_t form = 0;   // 0: no change
+        float health = 1;
+        uint32_t mods = 0;
+        uint32_t replaces = 0;
+        WeaponWhy why = WeaponWhy::kBetter;
+        bool otherKind = false;  // out of ammo and nothing of the same kind left: same skill
+    };
+
+    // A better weapon of the same kind than <current> (which the player holds), with enough ammo; none if nothing is
+    // better by the rules' share. Each stack (condition, mods) is its own item.
+    WeaponChange ChooseBetterWeapon(const std::vector<WeaponItem>& items, const WeaponItem& current,
+        const WeaponRules& rules);
+    // <current> has no ammo left: the best weapon of the same kind that has ammo, else the best of the same skill
+    // (no throwables), else none
+    WeaponChange ChooseWeaponWithAmmo(const std::vector<WeaponItem>& items, const WeaponItem& current);
 }

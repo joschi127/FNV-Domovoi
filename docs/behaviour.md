@@ -46,9 +46,33 @@ Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medi
   shows the piece as worn (if the game refused it, only the log says so).
 - The first time faction armor is worn the game shows its own tutorial box; Domovoi never puts faction armor on.
 
+## Weapons
+
+Only the weapon in hand is looked at, and only weapons **of the same kind** replace it, so the player's choice of
+pistol, rifle, shotgun, melee weapon and so on stays.
+
+- **Kind**: the game's weapon type (pistol, energy pistol, rifle, automatic rifle, energy rifle, heavy weapon,
+  launcher, one-handed or two-handed melee, unarmed), and in addition shotgun or not (more than one projectile) and
+  scoped or not (built-in scope or an installed scope mod). A sniper rifle is never swapped for a shotgun or an
+  unscoped rifle. Grenades, mines and thrown weapons are never chosen and never replaced.
+- **Score**: damage per second as the game works it out for the Pip-Boy (JohnnyGuitar `GetCalculatedWeaponDPS`,
+  with your skills and perks), scaled by this copy's damage against the plain weapon's (JIP
+  `GetCalculatedWeaponDamage`: condition, damage mods, ammo). Mods that change the rate of fire or the magazine are
+  not counted. Each copy (condition, installed mods) is its own item; a broken weapon (condition 0) is never chosen.
+- **Better weapon** (`[Weapons]`): at the same calm moments as armor (after a container, a trader or sleeping/
+  waiting), a weapon of the same kind is put in the hand if it does at least `fBetter` (15 %) more damage per second
+  and you carry ammo for `iMinMagazines` (3) magazines, at least `iMinRounds` (20) rounds (all ammo types the weapon
+  takes count). After a switch Domovoi waits `iHoldSeconds` (120 s) before it looks for a better weapon again, so it
+  does not swap back and forth. Message: "holding Sniper Rifle (48 DPS) instead of Hunting Rifle (31 DPS)".
+- **Out of ammo** (`bOutOfAmmo`): every few frames (no menu open, also in combat) Domovoi checks the ammo for the
+  weapon in hand. When none is left (magazine and carried rounds; the rounds in the magazine are part of what you
+  carry), it puts the best weapon of the same kind with any ammo in the hand; if there is none, the best weapon
+  with the same skill (for example a rifle when the last pistol is empty); else nothing. If the game itself put the
+  empty weapon away, Domovoi does the same once. Message: "out of ammo: 9mm Pistol -> .357 Magnum Revolver".
+  It tries once per empty weapon, until that weapon has ammo again.
+
 ## Not (yet)
 
-- Weapons are not touched (ammo, weapon type and the player's style are too personal).
 - Traits, tag skills at the start and implants are left to the player.
 - Auto-loot is planned separately (pointing with the hand at a container, like Auto Item Collector).
 

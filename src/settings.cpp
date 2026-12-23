@@ -49,6 +49,12 @@ namespace domovoi
         s.afterContainer = Flag(m_path, "Equip", "bAfterContainer", s.afterContainer);
         s.afterBarter = Flag(m_path, "Equip", "bAfterBarter", s.afterBarter);
         s.afterSleepWait = Flag(m_path, "Equip", "bAfterSleepWait", s.afterSleepWait);
+        s.weapons = Flag(m_path, "Weapons", "bEnabled", s.weapons);
+        s.weaponBetter = static_cast<float>(std::atof(Read(m_path, "Weapons", "fBetter", "0.15").c_str()));
+        s.weaponMinMagazines = std::atoi(Read(m_path, "Weapons", "iMinMagazines", "3").c_str());
+        s.weaponMinRounds = std::atoi(Read(m_path, "Weapons", "iMinRounds", "20").c_str());
+        s.weaponHoldSeconds = std::atoi(Read(m_path, "Weapons", "iHoldSeconds", "120").c_str());
+        s.weaponOutOfAmmo = Flag(m_path, "Weapons", "bOutOfAmmo", s.weaponOutOfAmmo);
         s.tidyAfterLoad = Flag(m_path, "Test", "bTidyAfterLoad", s.tidyAfterLoad);
         s.tidyNow = Flag(m_path, "Test", "bTidyNow", s.tidyNow);
         m_settings = s;

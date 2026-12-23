@@ -46,7 +46,7 @@ namespace domovoi::game
         enum Id
         {
             kActiveMenu, kCalm, kLevel, kSkills, kMenuSkillPoints, kMenuPerks, kPerks, kAddPerk, kPage, kClearPoints,
-            kArmor, kPowerArmorTraining, kEquip, kWorn, kName,
+            kArmor, kPowerArmorTraining, kEquip, kWorn, kName, kWeapons, kWeaponInHand, kEquipWeapon,
             kAddSkillFirst,  // one per skill
             kCount = kAddSkillFirst + kSkillCount
         };
@@ -140,6 +140,111 @@ namespace domovoi::game
                 " endif\n"
                 "loop\n"
                 "SetFunctionValue iDone")};
+            // Per weapon stack in the inventory: form, type, skill (actor value), projectiles, scoped, damage per
+            // second, condition 0..1, mods, clip, rounds, weight, flags (1 worn, 4 quest, 8 playable). Damage per
+            // second: the game's figure for the weapon (JohnnyGuitar, as the Pip-Boy shows it) scaled by this stack's
+            // damage against the plain weapon's (JIP: condition, damage mods, skills, perks, ammo); see behaviour.md
+            g_functions[kWeapons] = {"Weapons", Fn("",
+                "array_var aOut\n"
+                "ref rItem\nref rBase\nref rAmmo\nref rA\nint iRounds\nint iN\nint iI\nint iMods\nint iScoped\n"
+                "int iFlags\nfloat fDps\nfloat fDamage\nfloat fPlain\n"
+                "let aOut := ar_Construct \"array\"\n"
+                "foreach rItem <- player\n"
+                " let rBase := rItem.GetBaseObject\n"
+                " if GetObjectType rBase == 40\n"
+                "  let iFlags := 0\n"
+                "  if rItem.IsEquipped\n   let iFlags += 1\n  endif\n"
+                "  if IsQuestItem rBase\n   let iFlags += 4\n  endif\n"
+                "  if IsPlayable rBase\n   let iFlags += 8\n  endif\n"
+                "  let iMods := rItem.GetWeaponRefModFlags\n"
+                "  let iScoped := GetWeaponHasScope rBase\n"
+                "  let iI := 1\n"
+                "  while iI <= 3\n"
+                "   if LogicalAnd iMods (LeftShift 1 (iI - 1))\n"
+                "    if (GetWeaponItemModEffect iI rBase) == 14\n     let iScoped := 1\n    endif\n"
+                "   endif\n"
+                "   let iI += 1\n"
+                "  loop\n"
+                "  let fDps := GetCalculatedWeaponDPS rBase\n"
+                "  let fPlain := GetCalculatedWeaponDamage rBase\n"
+                "  let fDamage := rItem.GetCalculatedWeaponDamage\n"
+                "  if fPlain > 0\n   let fDps := fDps * fDamage / fPlain\n  endif\n"
+                "  " + std::string("let iRounds := -1\n"
+                "let rAmmo := GetWeaponAmmo rBase\n"
+                "if rAmmo\n"
+                " let iRounds := 0\n"
+                " if GetObjectType rAmmo == 85\n"
+                "  let iN := ListGetCount rAmmo\n"
+                "  let iI := 0\n"
+                "  while iI < iN\n"
+                "   let rA := ListGetNthForm rAmmo iI\n"
+                "   let iRounds += player.GetItemCount rA\n"
+                "   let iI += 1\n"
+                "  loop\n"
+                " else\n"
+                "  let iRounds := player.GetItemCount rAmmo\n"
+                " endif\n"
+                "endif\n") + "\n"
+                "  ar_Append aOut rBase\n"
+                "  ar_Append aOut (GetWeaponType rBase)\n"
+                "  ar_Append aOut (GetWeaponSkill rBase)\n"
+                "  ar_Append aOut (GetWeaponNumProjectiles rBase)\n"
+                "  ar_Append aOut iScoped\n"
+                "  ar_Append aOut fDps\n"
+                "  ar_Append aOut (rItem.GetItemRefCurrentHealth 1)\n"
+                "  ar_Append aOut iMods\n"
+                "  ar_Append aOut (GetWeaponClipRounds rBase)\n"
+                "  ar_Append aOut iRounds\n"
+                "  ar_Append aOut (GetWeight rBase)\n"
+                "  ar_Append aOut iFlags\n"
+                " endif\n"
+                "loop\n"
+                "SetFunctionValue aOut")};
+            // The weapon in hand and its rounds; with none in hand the rounds for rLast
+            g_functions[kWeaponInHand] = {"WeaponInHand", Fn("ref rLast",
+                "ref rW\nref rAmmo\nref rA\nint iRounds\nint iN\nint iI\n"
+                "let rW := player.GetEquippedObject 5\n"
+                "if rW == 0\n let rW := rLast\nendif\n"
+                "if rW == 0\n SetFunctionValue (ar_List 0, -1)\n return\nendif\n"
+                + std::string("let iRounds := -1\n"
+                "let rAmmo := GetWeaponAmmo rW\n"
+                "if rAmmo\n"
+                " let iRounds := 0\n"
+                " if GetObjectType rAmmo == 85\n"
+                "  let iN := ListGetCount rAmmo\n"
+                "  let iI := 0\n"
+                "  while iI < iN\n"
+                "   let rA := ListGetNthForm rAmmo iI\n"
+                "   let iRounds += player.GetItemCount rA\n"
+                "   let iI += 1\n"
+                "  loop\n"
+                " else\n"
+                "  let iRounds := player.GetItemCount rAmmo\n"
+                " endif\n"
+                "endif\n") +
+                "SetFunctionValue (ar_List (player.GetEquippedObject 5), iRounds)")};
+            // Puts on the stack of rBase with these mods whose condition is nearest fHealth (two loops, as Equip)
+            g_functions[kEquipWeapon] = {"EquipWeapon", Fn("ref rBase, float fHealth, int iMods",
+                "ref rItem\nfloat fNow\nfloat fBest\nint iDone\n"
+                "let fBest := 10\n"
+                "foreach rItem <- player\n"
+                " if rItem.GetBaseObject == rBase\n"
+                "  if rItem.GetWeaponRefModFlags == iMods\n"
+                "   let fNow := abs ((rItem.GetItemRefCurrentHealth 1) - fHealth)\n"
+                "   if fNow < fBest\n    let fBest := fNow\n   endif\n"
+                "  endif\n"
+                " endif\n"
+                "loop\n"
+                "foreach rItem <- player\n"
+                " if iDone == 0 && rItem.GetBaseObject == rBase\n"
+                "  if rItem.GetWeaponRefModFlags == iMods\n"
+                "   if abs ((rItem.GetItemRefCurrentHealth 1) - fHealth) <= fBest + 0.001\n"
+                "    rItem.EquipMe\n    let iDone := 1\n"
+                "   endif\n"
+                "  endif\n"
+                " endif\n"
+                "loop\n"
+                "SetFunctionValue iDone")};
             g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that
@@ -197,6 +302,15 @@ namespace domovoi::game
             Script* script = g_functions[id].script;
             return script && Player() && form &&
                 g_script->CallFunction(script, Player(), nullptr, &result, 2, form, bits);
+        }
+
+        bool CallFormFloatInt(Id id, Element& result, TESForm* form, float value, int arg)
+        {
+            void* bits = nullptr;
+            std::memcpy(&bits, &value, sizeof(float));
+            Script* script = g_functions[id].script;
+            return script && Player() && form &&
+                g_script->CallFunction(script, Player(), nullptr, &result, 3, form, bits, reinterpret_cast<void*>(arg));
         }
 
         double Number(Id id, double fallback)
@@ -381,6 +495,65 @@ namespace domovoi::game
     {
         Element result;
         return CallForm(kWorn, result, LookupForm(form)) && result.GetNumber() > 0;
+    }
+
+    bool ReadWeapons(std::vector<WeaponItem>& items)
+    {
+        items.clear();
+        Element result;
+        if (!Call(kWeapons, result))
+            return false;
+        std::vector<Element> values = Elements(result);
+        constexpr size_t kFields = 12;
+        if (values.size() % kFields)
+            return false;
+        for (size_t i = 0; i < values.size(); i += kFields)
+        {
+            WeaponItem w;
+            w.form = values[i].GetFormID();
+            w.type = static_cast<int>(values[i + 1].GetNumber());
+            int av = static_cast<int>(values[i + 2].GetNumber()) - kSkillActorValueFirst;
+            w.skill = av >= 0 && av < kSkillCount ? av : -1;
+            w.projectiles = static_cast<int>(values[i + 3].GetNumber());
+            w.scoped = values[i + 4].GetNumber() != 0;
+            w.dps = static_cast<float>(values[i + 5].GetNumber());
+            w.health = static_cast<float>(values[i + 6].GetNumber());
+            w.mods = static_cast<uint32_t>(values[i + 7].GetNumber());
+            w.clip = static_cast<int>(values[i + 8].GetNumber());
+            w.rounds = static_cast<int>(values[i + 9].GetNumber());
+            w.weight = static_cast<float>(values[i + 10].GetNumber());
+            int flags = static_cast<int>(values[i + 11].GetNumber());
+            w.equipped = flags & 1;
+            w.quest = flags & 4;
+            w.playable = flags & 8;
+            if (w.form)
+                items.push_back(w);
+        }
+        return true;
+    }
+
+    bool WeaponInHand(uint32_t last, uint32_t& form, int& rounds)
+    {
+        form = 0;
+        rounds = -1;
+        Element result;
+        TESForm* lastForm = last ? LookupForm(last) : nullptr;
+        Script* script = g_functions[kWeaponInHand].script;
+        if (!script || !Player() || !g_script->CallFunction(script, Player(), nullptr, &result, 1, lastForm))
+            return false;
+        std::vector<Element> values = Elements(result);
+        if (values.size() != 2)
+            return false;
+        form = values[0].GetFormID();
+        rounds = static_cast<int>(values[1].GetNumber());
+        return true;
+    }
+
+    bool EquipWeapon(uint32_t form, float health, uint32_t mods)
+    {
+        Element result;
+        return CallFormFloatInt(kEquipWeapon, result, LookupForm(form), health, static_cast<int>(mods)) &&
+            result.GetNumber() > 0;
     }
 
     std::string Name(uint32_t form)

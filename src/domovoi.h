@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "rules.h"
 #include "settings.h"
 
 #include <cstdint>
@@ -29,6 +30,9 @@ namespace domovoi
         void Tidy(const char* why);
         void Say(const std::string& text);
         void Verify();
+        void TidyWeapons(const char* why);
+        void CheckAmmo();
+        void SwitchWeapon(const WeaponChange& change, const std::vector<WeaponItem>& items);
 
         SettingsFile m_ini;
         uint64_t m_frame = 0;
@@ -48,5 +52,8 @@ namespace domovoi
         };
         std::vector<Pending> m_pending;
         uint64_t m_verifyAt = 0;
+        uint32_t m_lastWeapon = 0;        // weapon in hand at the last ammo check
+        uint32_t m_emptyTried = 0;        // out-of-ammo switch already tried for this weapon (until it has ammo again)
+        uint64_t m_weaponHoldUntil = 0;   // no switch to a better weapon before this time (GetTickCount64)
     };
 }

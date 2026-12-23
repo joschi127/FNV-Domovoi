@@ -58,6 +58,14 @@ namespace domovoi::game
     bool Equip(uint32_t form, float health);
     bool Worn(uint32_t form);
 
+    // -------- Weapons --------
+    bool ReadWeapons(std::vector<WeaponItem>& items);
+    // The weapon in hand (0: none) and the rounds of its ammo carried (-1: needs none). With nothing in hand, the
+    // rounds for <last> (the weapon held before: the game may put an empty weapon away).
+    bool WeaponInHand(uint32_t last, uint32_t& form, int& rounds);
+    // Puts the stack of <form> with these mods and the condition nearest <health> in the hand (next frame)
+    bool EquipWeapon(uint32_t form, float health, uint32_t mods);
+
     // A form's name as the game shows it ("Leather Armor"); "?" if unknown
     std::string Name(uint32_t form);
 
