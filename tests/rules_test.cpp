@@ -408,6 +408,26 @@ namespace
         CHECK(ChooseWeaponWithAmmo({cur, Gun(5, kRifle, 80, 100)}, cur).form == 0);
     }
 
+    void WeaponWithoutDamageIgnored()
+    {
+        // binoculars-like items: same type, no damage, no ammo
+        WeaponItem glasses = Gun(9, kPistol, 0, -1, 0);
+        WeaponItem cur = Gun(1, kPistol, 30, 0, 7);
+        CHECK(ChooseWeaponWithAmmo({cur, glasses}, cur).form == 0);
+        CHECK(ChooseBetterWeapon({glasses, Gun(2, kPistol, 10, 100, 7)}, glasses, WeaponRules{}).form == 0);
+    }
+
+    void SkillsOfActorValues()
+    {
+        CHECK(SkillOfActorValue(32) == kBarter);
+        CHECK(SkillOfActorValue(33) == -1);  // Big Guns, unused
+        CHECK(SkillOfActorValue(34) == kEnergyWeapons);
+        CHECK(SkillOfActorValue(38) == kMeleeWeapons);
+        CHECK(SkillOfActorValue(41) == kGuns);
+        CHECK(SkillOfActorValue(45) == kUnarmed);
+        CHECK(SkillOfActorValue(46) == -1);
+    }
+
     void WeaponThrowablesLeftAlone()
     {
         WeaponItem grenade = Gun(1, kGrenade, 100, 5);
@@ -458,6 +478,8 @@ int main()
         {"WeaponMeleeNeedsNoAmmo", WeaponMeleeNeedsNoAmmo},
         {"WeaponOutOfAmmo", WeaponOutOfAmmo},
         {"WeaponThrowablesLeftAlone", WeaponThrowablesLeftAlone},
+        {"SkillsOfActorValues", SkillsOfActorValues},
+        {"WeaponWithoutDamageIgnored", WeaponWithoutDamageIgnored},
     };
     for (auto& [name, test] : tests)
     {

@@ -242,6 +242,15 @@ namespace domovoi
         return changes;
     }
 
+    int SkillOfActorValue(int code)
+    {
+        // Actor values 32 .. 45: Barter, Big Guns (unused), Energy Weapons, Explosives, Lockpick, Medicine,
+        // Melee Weapons, Repair, Science, Guns (the old Small Guns), Sneak, Speech, Survival, Unarmed
+        static const int kByCode[] = {kBarter, -1, kEnergyWeapons, kExplosives, kLockpick, kMedicine, kMeleeWeapons,
+            kRepair, kScience, kGuns, kSneak, kSpeech, kSurvival, kUnarmed};
+        return code >= 32 && code <= 45 ? kByCode[code - 32] : -1;
+    }
+
     bool SameKind(const WeaponItem& a, const WeaponItem& b)
     {
         return a.type == b.type && (a.projectiles > 1) == (b.projectiles > 1) && a.scoped == b.scoped;
@@ -259,10 +268,10 @@ namespace domovoi
             return a.form == b.form && a.mods == b.mods && std::abs(a.health - b.health) < 0.001f;
         }
 
-        // Usable at all: playable, not broken, not used up when thrown
+        // Usable at all: playable, not broken, not used up when thrown, does damage (binoculars and the like do not)
         bool Usable(const WeaponItem& w)
         {
-            return w.playable && !Throwable(w.type) && w.health > 0.0f;
+            return w.playable && !Throwable(w.type) && w.health > 0.0f && w.dps > 0.0f;
         }
 
         WeaponChange Change(const WeaponItem& to, const WeaponItem& from, WeaponWhy why)
@@ -296,7 +305,7 @@ namespace domovoi
     WeaponChange ChooseBetterWeapon(const std::vector<WeaponItem>& items, const WeaponItem& current,
         const WeaponRules& rules)
     {
-        if (!current.form || Throwable(current.type))
+        if (!current.form || Throwable(current.type) || current.dps <= 0.0f)
             return {};
         const float share = std::max(rules.better, 0.0f);
         const WeaponItem* best = Best(items, current, [&](const WeaponItem& w) {

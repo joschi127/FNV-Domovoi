@@ -58,18 +58,28 @@ pistol, rifle, shotgun, melee weapon and so on stays.
 - **Score**: damage per second as the game works it out for the Pip-Boy (JohnnyGuitar `GetCalculatedWeaponDPS`,
   with your skills and perks), scaled by this copy's damage against the plain weapon's (JIP
   `GetCalculatedWeaponDamage`: condition, damage mods, ammo). Mods that change the rate of fire or the magazine are
-  not counted. Each copy (condition, installed mods) is its own item; a broken weapon (condition 0) is never chosen.
+  not counted. Each copy (condition, installed mods) is its own item; a broken weapon (condition 0) and items that do
+  no damage (binoculars and the like) are never chosen.
+- **Scoped**: a built-in scope (the game's scope flag, unless the scope is one of the weapon's mods) or an installed
+  scope mod. The game also sets the scope flag on weapons that only offer a scope mod (9mm pistol, varmint rifle,
+  hunting rifle); those count as unscoped until the mod is installed.
+- **Ammo**: all ammo types of the weapon's ammo list count. Weapons that recharge their own ammo (Recharger rifle and
+  pistol) count as needing none.
 - **Better weapon** (`[Weapons]`): at the same calm moments as armor (after a container, a trader or sleeping/
   waiting), a weapon of the same kind is put in the hand if it does at least `fBetter` (15 %) more damage per second
   and you carry ammo for `iMinMagazines` (3) magazines, at least `iMinRounds` (20) rounds (all ammo types the weapon
   takes count). After a switch Domovoi waits `iHoldSeconds` (120 s) before it looks for a better weapon again, so it
-  does not swap back and forth. Message: "holding Sniper Rifle (48 DPS) instead of Hunting Rifle (31 DPS)".
+  does not swap back and forth (wall-clock time, so it also runs in menus; a tidy-up skipped by it is not
+  repeated). The ammo rule applies to every weapon: a better launcher needs 20 rockets, a minigun 3 full belts. The
+  moments are the `[Equip]` ones (`bAfterContainer`, `bAfterBarter`, `bAfterSleepWait`), also with `[Equip]
+  bEnabled=0`. Message: "holding Sniper Rifle (48 DPS) instead of Hunting Rifle (31 DPS)".
 - **Out of ammo** (`bOutOfAmmo`): every few frames (no menu open, also in combat) Domovoi checks the ammo for the
   weapon in hand. When none is left (magazine and carried rounds; the rounds in the magazine are part of what you
   carry), it puts the best weapon of the same kind with any ammo in the hand; if there is none, the best weapon
   with the same skill (for example a rifle when the last pistol is empty); else nothing. If the game itself put the
   empty weapon away, Domovoi does the same once. Message: "out of ammo: 9mm Pistol -> .357 Magnum Revolver".
-  It tries once per empty weapon, until that weapon has ammo again.
+  It tries once per empty weapon, until that weapon has ammo again: if you take the empty weapon back, it stays in
+  your hand. Not while a menu is open (Pip-Boy, VATS, dialogue).
 
 ## Not (yet)
 

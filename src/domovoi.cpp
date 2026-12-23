@@ -397,6 +397,9 @@ namespace domovoi
 
     void Domovoi::CheckAmmo()
     {
+        // The menu seen up to 10 frames ago may be stale: look again (VATS and the Pip-Boy are menus too)
+        if (game::ActiveMenu() != 0)
+            return;
         uint32_t form = 0;
         int rounds = -1;
         if (!game::WeaponInHand(m_lastWeapon, form, rounds))
@@ -406,7 +409,10 @@ namespace domovoi
             m_lastWeapon = form;
         if (!weapon || rounds != 0)
         {
-            m_emptyTried = 0;
+            // The marker is only cleared when the weapon it names has ammo again: switching away from an empty X
+            // and the player taking X back must not switch away again and again
+            if (weapon == m_emptyTried && rounds != 0)
+                m_emptyTried = 0;
             if (!form)
                 m_lastWeapon = 0;
             return;

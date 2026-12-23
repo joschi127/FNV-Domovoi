@@ -12,13 +12,15 @@
 
 namespace domovoi
 {
-    // The 13 skills in the order of their actor value codes (Barter 32 .. Unarmed 44)
+    // The 13 skills in the order of their actor value codes (Barter 32, then Energy Weapons 34 .. Unarmed 45; 33 is
+    // the unused Big Guns)
     enum Skill : int
     {
         kBarter, kEnergyWeapons, kExplosives, kGuns, kLockpick, kMedicine, kMeleeWeapons, kRepair, kScience, kSneak,
         kSpeech, kSurvival, kUnarmed, kSkillCount
     };
-    constexpr int kSkillActorValueFirst = 32;
+    // The skill of an actor value code (GetWeaponSkill); -1 for anything else
+    int SkillOfActorValue(int code);
     constexpr int kSkillMax = 100;
     // Actor value names as scripts write them
     extern const char* const kSkillNames[kSkillCount];

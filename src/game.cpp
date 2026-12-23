@@ -57,6 +57,33 @@ namespace domovoi::game
             return "Begin Function {" + params + "}\n" + body + "\nEnd\n";
         }
 
+        // Script lines that set iRounds to the rounds the player carries for weapon <w> (all ammo types of its ammo
+        // list); -1 if it takes none or recharges itself. Needs the variables rAmmo, rA, iRounds, iN, iI.
+        std::string AmmoCount(const std::string& w)
+        {
+            return "let iRounds := -1\n"
+                "let rAmmo := GetWeaponAmmo " + w + "\n"
+                "if rAmmo\n"
+                " let iRounds := 0\n"
+                " if GetObjectType rAmmo == 85\n"
+                "  let iN := ListGetCount rAmmo\n"
+                "  let iI := 0\n"
+                "  while iI < iN\n"
+                "   let rA := ListGetNthForm rAmmo iI\n"
+                "   let iRounds += player.GetItemCount rA\n"
+                "   let iI += 1\n"
+                "  loop\n"
+                " else\n"
+                "  let iRounds := player.GetItemCount rAmmo\n"
+                " endif\n"
+                "endif\n"
+                // Weapons that recharge their own ammo (Recharger rifle and pistol) run dry by design: treat them
+                // as needing none
+                "if GetWeaponRegenRate " + w + " > 0\n"
+                " let iRounds := -1\n"
+                "endif\n";
+        }
+
         void Define()
         {
             g_functions[kActiveMenu] = {"ActiveMenu", Fn("", "SetFunctionValue GetActiveMenuMode")};
@@ -157,7 +184,16 @@ namespace domovoi::game
                 "  if IsQuestItem rBase\n   let iFlags += 4\n  endif\n"
                 "  if IsPlayable rBase\n   let iFlags += 8\n  endif\n"
                 "  let iMods := rItem.GetWeaponRefModFlags\n"
+                // The game's scope flag is also set when a scope is only offered as a mod (9mm pistol, varmint
+                // rifle): built in = flag and no mod slot is a scope; an installed scope mod counts too
                 "  let iScoped := GetWeaponHasScope rBase\n"
+                "  let iI := 1\n"
+                "  while iI <= 3\n"
+                "   if (GetWeaponItemModEffect iI rBase) == 14\n"
+                "    let iScoped := 0\n"
+                "   endif\n"
+                "   let iI += 1\n"
+                "  loop\n"
                 "  let iI := 1\n"
                 "  while iI <= 3\n"
                 "   if LogicalAnd iMods (LeftShift 1 (iI - 1))\n"
@@ -169,22 +205,7 @@ namespace domovoi::game
                 "  let fPlain := GetCalculatedWeaponDamage rBase\n"
                 "  let fDamage := rItem.GetCalculatedWeaponDamage\n"
                 "  if fPlain > 0\n   let fDps := fDps * fDamage / fPlain\n  endif\n"
-                "  " + std::string("let iRounds := -1\n"
-                "let rAmmo := GetWeaponAmmo rBase\n"
-                "if rAmmo\n"
-                " let iRounds := 0\n"
-                " if GetObjectType rAmmo == 85\n"
-                "  let iN := ListGetCount rAmmo\n"
-                "  let iI := 0\n"
-                "  while iI < iN\n"
-                "   let rA := ListGetNthForm rAmmo iI\n"
-                "   let iRounds += player.GetItemCount rA\n"
-                "   let iI += 1\n"
-                "  loop\n"
-                " else\n"
-                "  let iRounds := player.GetItemCount rAmmo\n"
-                " endif\n"
-                "endif\n") + "\n"
+                + AmmoCount("rBase") +
                 "  ar_Append aOut rBase\n"
                 "  ar_Append aOut (GetWeaponType rBase)\n"
                 "  ar_Append aOut (GetWeaponSkill rBase)\n"
@@ -201,44 +222,40 @@ namespace domovoi::game
                 "loop\n"
                 "SetFunctionValue aOut")};
             // The weapon in hand and its rounds; with none in hand the rounds for rLast
+            // The weapon in hand and its rounds; with none in hand the rounds for rLast
             g_functions[kWeaponInHand] = {"WeaponInHand", Fn("ref rLast",
-                "ref rW\nref rAmmo\nref rA\nint iRounds\nint iN\nint iI\n"
-                "let rW := player.GetEquippedObject 5\n"
+                "array_var aOut\nref rW\nref rHeld\nref rAmmo\nref rA\nint iRounds\nint iN\nint iI\n"
+                "let rHeld := player.GetEquippedObject 5\n"
+                "let rW := rHeld\n"
                 "if rW == 0\n let rW := rLast\nendif\n"
-                "if rW == 0\n SetFunctionValue (ar_List 0, -1)\n return\nendif\n"
-                + std::string("let iRounds := -1\n"
-                "let rAmmo := GetWeaponAmmo rW\n"
-                "if rAmmo\n"
-                " let iRounds := 0\n"
-                " if GetObjectType rAmmo == 85\n"
-                "  let iN := ListGetCount rAmmo\n"
-                "  let iI := 0\n"
-                "  while iI < iN\n"
-                "   let rA := ListGetNthForm rAmmo iI\n"
-                "   let iRounds += player.GetItemCount rA\n"
-                "   let iI += 1\n"
-                "  loop\n"
-                " else\n"
-                "  let iRounds := player.GetItemCount rAmmo\n"
-                " endif\n"
-                "endif\n") +
-                "SetFunctionValue (ar_List (player.GetEquippedObject 5), iRounds)")};
+                "let iRounds := -1\n"
+                "if rW\n"
+                + AmmoCount("rW") +
+                "endif\n"
+                "let aOut := ar_Construct \"array\"\n"
+                "ar_Append aOut rHeld\n"
+                "ar_Append aOut iRounds\n"
+                "SetFunctionValue aOut")};
             // Puts on the stack of rBase with these mods whose condition is nearest fHealth (two loops, as Equip)
             g_functions[kEquipWeapon] = {"EquipWeapon", Fn("ref rBase, float fHealth, int iMods",
-                "ref rItem\nfloat fNow\nfloat fBest\nint iDone\n"
+                "ref rItem\nfloat fNow\nfloat fDiff\nfloat fBest\nint iNow\nint iDone\n"
                 "let fBest := 10\n"
                 "foreach rItem <- player\n"
                 " if rItem.GetBaseObject == rBase\n"
-                "  if rItem.GetWeaponRefModFlags == iMods\n"
-                "   let fNow := abs ((rItem.GetItemRefCurrentHealth 1) - fHealth)\n"
-                "   if fNow < fBest\n    let fBest := fNow\n   endif\n"
+                "  let iNow := rItem.GetWeaponRefModFlags\n"
+                "  if iNow == iMods\n"
+                "   let fNow := rItem.GetItemRefCurrentHealth 1\n"
+                "   let fDiff := abs (fNow - fHealth)\n"
+                "   if fDiff < fBest\n    let fBest := fDiff\n   endif\n"
                 "  endif\n"
                 " endif\n"
                 "loop\n"
                 "foreach rItem <- player\n"
                 " if iDone == 0 && rItem.GetBaseObject == rBase\n"
-                "  if rItem.GetWeaponRefModFlags == iMods\n"
-                "   if abs ((rItem.GetItemRefCurrentHealth 1) - fHealth) <= fBest + 0.001\n"
+                "  let iNow := rItem.GetWeaponRefModFlags\n"
+                "  if iNow == iMods\n"
+                "   let fNow := rItem.GetItemRefCurrentHealth 1\n"
+                "   if abs (fNow - fHealth) <= fBest + 0.001\n"
                 "    rItem.EquipMe\n    let iDone := 1\n"
                 "   endif\n"
                 "  endif\n"
@@ -357,7 +374,16 @@ namespace domovoi::game
             if (!f.script)
             {
                 ++failed;
-                Log("script function %s does not compile; what needs it is off", f.name);
+                Log("script function %s does not compile; what needs it is off. Its text:", f.name);
+                size_t start = 0;
+                for (int line = 1; start < f.text.size(); ++line)
+                {
+                    size_t end = f.text.find('\n', start);
+                    if (end == std::string::npos)
+                        end = f.text.size();
+                    Log("  %3d %s", line, f.text.substr(start, end - start).c_str());
+                    start = end + 1;
+                }
             }
         }
         Log("script functions ready (%d of %d)", static_cast<int>(kCount) - failed, static_cast<int>(kCount));
@@ -512,8 +538,7 @@ namespace domovoi::game
             WeaponItem w;
             w.form = values[i].GetFormID();
             w.type = static_cast<int>(values[i + 1].GetNumber());
-            int av = static_cast<int>(values[i + 2].GetNumber()) - kSkillActorValueFirst;
-            w.skill = av >= 0 && av < kSkillCount ? av : -1;
+            w.skill = SkillOfActorValue(static_cast<int>(values[i + 2].GetNumber()));
             w.projectiles = static_cast<int>(values[i + 3].GetNumber());
             w.scoped = values[i + 4].GetNumber() != 0;
             w.dps = static_cast<float>(values[i + 5].GetNumber());
