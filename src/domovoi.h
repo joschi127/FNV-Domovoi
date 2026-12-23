@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
 // When to act and what to do: the level-up menu is answered as soon as it opens, armor is sorted out in the first
 // calm moment after a container, a trader or sleeping/waiting closes (or when the INI asks).

@@ -1,4 +1,4 @@
-# How Domovoi-NV behaves
+# How FNV-Domovoi behaves
 
 ## Level-up
 

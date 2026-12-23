@@ -1,4 +1,4 @@
-# Domovoi-NV
+# FNV-Domovoi
 
 A small helper for *Fallout: New Vegas* that takes the fiddly menu work off your hands, so you can keep playing
 (made with VR in mind, where menus are slow, but it works the same on a flat screen):
@@ -25,14 +25,14 @@ Domovoi mod for *The Witcher 3*.
 
 ## Install
 
-1. Copy `Domovoi-NV.dll` to `Data\NVSE\Plugins\`.
-2. Copy `data\Domovoi-NV.ini` to `Data\Config\Domovoi-NV.ini` and pick a build.
+1. Copy `FNV-Domovoi.dll` to `Data\NVSE\Plugins\`.
+2. Copy `data\FNV-Domovoi.ini` to `Data\Config\FNV-Domovoi.ini` and pick a build.
 
-Log: `Domovoi-NV.log` next to `FalloutNV.exe`.
+Log: `FNV-Domovoi.log` next to `FalloutNV.exe`.
 
 ## Settings
 
-See [data/Domovoi-NV.ini](data/Domovoi-NV.ini). The file is read again whenever it changes, so an in-game menu
+See [data/FNV-Domovoi.ini](data/FNV-Domovoi.ini). The file is read again whenever it changes, so an in-game menu
 (for example an optional MCM plugin that writes the same file) can be added later without changing the DLL.
 
 ## Behaviour in detail

@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 
 #include "log.h"
 

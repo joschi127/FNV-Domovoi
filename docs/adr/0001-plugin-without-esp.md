@@ -4,7 +4,7 @@ Status: Accepted (2026-12-22)
 
 ## Context
 
-Domovoi-NV automates level-ups and armor. It has to live alongside a VR mod (FNVVR) and a co-op mod (New Vegas
+FNV-Domovoi automates level-ups and armor. It has to live alongside a VR mod (FNVVR) and a co-op mod (New Vegas
 True Co-op), which compares the plugins of all players before they can play together.
 
 ## Decision
@@ -13,7 +13,7 @@ True Co-op), which compares the plugins of all players before they can play toge
   script interface when a game is loaded, and reads and changes the game only through script commands
   (xNVSE, JohnnyGuitar, ShowOff, JIP). No hooks into game code and no writes to game memory; the only addresses
   used are the HUD message function, the game heap, and the player and form-map pointers (read only).
-- Settings in `Data\Config\Domovoi-NV.ini`, read again when the file changes. An in-game menu can be added later as
+- Settings in `Data\Config\FNV-Domovoi.ini`, read again when the file changes. An in-game menu can be added later as
   an optional MCM plugin that writes the same INI.
 - Nothing of its own is stored in the save: the choices come from the character as it is.
 - Game-free rules (skill plan, perk choice, armor choice) are separate from the game glue and unit tested.

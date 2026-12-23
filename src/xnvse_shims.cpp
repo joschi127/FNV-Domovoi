@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
 // The few xNVSE helpers its headers need but that live in xNVSE's own sources (which this plugin does not compile).
 

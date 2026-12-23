@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DomovoiNV VERSION 0.1.0 LANGUAGES CXX)
+project(FNVDomovoi VERSION 0.1.0 LANGUAGES CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "Fallout: New Vegas is 32-bit: configure with the x86 preset (-A Win32).")
@@ -25,7 +25,7 @@ target_compile_options(domovoi_rules PRIVATE /W4)
 target_compile_options(domovoi_rules PUBLIC /utf-8)
 
 # The plugin the game loads (xNVSE headers only; no xNVSE sources are compiled)
-add_library(Domovoi-NV SHARED
+add_library(FNV-Domovoi SHARED
     src/main.cpp
     src/domovoi.cpp
     src/game.cpp
@@ -34,10 +34,10 @@ add_library(Domovoi-NV SHARED
     src/xnvse_shims.cpp
     src/exports.def
 )
-target_include_directories(Domovoi-NV PRIVATE ${XNVSE} ${XNVSE}/nvse ${XNVSE}/nvse/nvse)
-target_compile_definitions(Domovoi-NV PRIVATE RUNTIME RUNTIME_VERSION=0x040020D0 _WINDOWS _USRDLL)
-target_compile_options(Domovoi-NV PRIVATE /FInvse/prefix.h /W3 /MP)
-target_link_libraries(Domovoi-NV PRIVATE domovoi_rules)
+target_include_directories(FNV-Domovoi PRIVATE ${XNVSE} ${XNVSE}/nvse ${XNVSE}/nvse/nvse)
+target_compile_definitions(FNV-Domovoi PRIVATE RUNTIME RUNTIME_VERSION=0x040020D0 _WINDOWS _USRDLL)
+target_compile_options(FNV-Domovoi PRIVATE /FInvse/prefix.h /W3 /MP)
+target_link_libraries(FNV-Domovoi PRIVATE domovoi_rules)
 
 enable_testing()
 add_executable(rules_test tests/rules_test.cpp)

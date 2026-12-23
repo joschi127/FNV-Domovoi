@@ -1,6 +1,6 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
-// Data\Config\Domovoi-NV.ini, read again whenever the file changes (so a future in-game menu only has to write it).
+// Data\Config\FNV-Domovoi.ini, read again whenever the file changes (so a future in-game menu only has to write it).
 
 #pragma once
 

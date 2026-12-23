@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 
 #include "domovoi.h"
 
@@ -146,7 +146,7 @@ namespace domovoi
         const std::string& buildName = m_ini.Get().build;
         if (!KnownBuild(buildName))
         {
-            Say("unknown build \"" + buildName + "\" in Domovoi-NV.ini; level " + std::to_string(level) +
+            Say("unknown build \"" + buildName + "\" in FNV-Domovoi.ini; level " + std::to_string(level) +
                 " left to you");
             return;
         }

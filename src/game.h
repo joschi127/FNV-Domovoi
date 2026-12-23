@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
 // Everything that touches the game. The plugin never writes game memory: it reads and acts through script functions
 // compiled once (xNVSE's NVSEScriptInterface), which call the game's, xNVSE's, JIP LN's, JohnnyGuitar's and

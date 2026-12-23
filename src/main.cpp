@@ -1,6 +1,6 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
-// xNVSE plugin entry. Settings: Data\Config\Domovoi-NV.ini (read again when it changes); log: Domovoi-NV.log next
+// xNVSE plugin entry. Settings: Data\Config\FNV-Domovoi.ini (read again when it changes); log: FNV-Domovoi.log next
 // to FalloutNV.exe. No ESP and nothing of its own in the save.
 
 #include "domovoi.h"
@@ -45,7 +45,7 @@ extern "C"
     bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info)
     {
         info->infoVersion = PluginInfo::kInfoVersion;
-        info->name = "Domovoi-NV";
+        info->name = "FNV-Domovoi";
         info->version = DOMOVOI_VERSION_NUMBER;
         return !nvse->isEditor && nvse->runtimeVersion == RUNTIME_VERSION_1_4_0_525;
     }
@@ -54,8 +54,8 @@ extern "C"
     {
         g_handle = nvse->GetPluginHandle();
         std::string root = nvse->GetRuntimeDirectory();
-        domovoi::OpenLog(root + "Domovoi-NV.log");
-        domovoi::Log("Domovoi-NV " DOMOVOI_VERSION " loaded (xNVSE %08X)", nvse->nvseVersion);
+        domovoi::OpenLog(root + "FNV-Domovoi.log");
+        domovoi::Log("FNV-Domovoi " DOMOVOI_VERSION " loaded (xNVSE %08X)", nvse->nvseVersion);
         // NVSEScriptInterface::CompileScript exists since xNVSE 6.2.6; the interface has no version field
         if (nvse->nvseVersion < MAKE_NEW_VEGAS_VERSION(6, 2, 6))
         {
@@ -73,7 +73,7 @@ extern "C"
             domovoi::Log("could not listen to xNVSE messages; off");
             return true;
         }
-        g_domovoi = std::make_unique<domovoi::Domovoi>(root + "Data\\Config\\Domovoi-NV.ini");
+        g_domovoi = std::make_unique<domovoi::Domovoi>(root + "Data\\Config\\FNV-Domovoi.ini");
         return true;
     }
 }

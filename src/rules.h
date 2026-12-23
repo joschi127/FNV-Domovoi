@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
 // The decisions, free of the game: which skills get the level-up points, which perk is taken, which armor is worn.
 // The plugin reads the game's state, asks these functions and applies the answer; the unit tests drive them directly.

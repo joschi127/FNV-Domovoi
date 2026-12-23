@@ -1,4 +1,4 @@
-// Domovoi-NV. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
+// FNV-Domovoi. Copyright (c) 2026 joschi127. zlib licence, see LICENSE.
 //
 // Game addresses are for FalloutNV.exe 1.4.0.525 and are the ones in xNVSE's public headers and sources.
 
