@@ -70,5 +70,5 @@ namespace domovoi::game
     std::string Name(uint32_t form);
 
     // A line in the HUD's message area (where the game says "Quicksaving...")
-    void Message(const std::string& text);
+    void Message(const std::string& text, float seconds);
 }

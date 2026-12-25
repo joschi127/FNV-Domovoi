@@ -12,12 +12,15 @@ namespace domovoi
     {
         bool enabled = true;
         bool messages = true;
+        float messageSeconds = 6.0f;
+        float levelUpCloseDelay = 1.0f;  // seconds the filled level-up menu stays open before Domovoi closes it
         // Character: spend level-up points and pick the perk
         bool character = true;
         std::string build = "gunslinger";
         // Equip: wear the best body armor and headgear
         bool equip = true;
         float margin = 1.0f;
+        float clothingGuardDT = 5.0f;
         bool afterContainer = true;
         bool afterBarter = true;
         bool afterSleepWait = true;

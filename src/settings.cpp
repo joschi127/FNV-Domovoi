@@ -42,10 +42,13 @@ namespace domovoi
         Settings s;  // defaults for whatever the file leaves out (or no file)
         s.enabled = Flag(m_path, "General", "bEnabled", s.enabled);
         s.messages = Flag(m_path, "General", "bMessages", s.messages);
+        s.messageSeconds = static_cast<float>(std::atof(Read(m_path, "General", "fMessageSeconds", "6").c_str()));
+        s.levelUpCloseDelay = static_cast<float>(std::atof(Read(m_path, "Character", "fCloseDelay", "1").c_str()));
         s.character = Flag(m_path, "Character", "bEnabled", s.character);
         s.build = Read(m_path, "Character", "sBuild", s.build.c_str());
         s.equip = Flag(m_path, "Equip", "bEnabled", s.equip);
         s.margin = static_cast<float>(std::atof(Read(m_path, "Equip", "fMargin", "1.0").c_str()));
+        s.clothingGuardDT = static_cast<float>(std::atof(Read(m_path, "Equip", "fClothingGuardDT", "5").c_str()));
         s.afterContainer = Flag(m_path, "Equip", "bAfterContainer", s.afterContainer);
         s.afterBarter = Flag(m_path, "Equip", "bAfterBarter", s.afterBarter);
         s.afterSleepWait = Flag(m_path, "Equip", "bAfterSleepWait", s.afterSleepWait);

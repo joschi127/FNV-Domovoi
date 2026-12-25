@@ -182,7 +182,12 @@ namespace
 
         ArmorItem bonus = Piece(3, kSlotUpperBody, 1, true);
         bonus.enchanted = true;
-        CHECK(ChooseArmor({bonus, better}, {}).empty());  // a lab coat stays on
+        CHECK(ChooseArmor({bonus, better}, {}).size() == 1);  // real armor replaces a lab coat (h30)
+        ArmorItem weak = Piece(10, kSlotUpperBody, 4);
+        CHECK(ChooseArmor({bonus, weak}, {}).empty());  // a lab coat stays on against weak armor
+        ArmorRules guard;
+        guard.clothingGuardDT = 30;
+        CHECK(ChooseArmor({bonus, better}, guard).empty());  // the guard is a setting
         ArmorItem armorWithEffect = Piece(9, kSlotUpperBody, 12, true);
         armorWithEffect.enchanted = true;
         CHECK(ChooseArmor({armorWithEffect, better}, {}).size() == 1);  // metal armor's effect does not pin it
@@ -254,7 +259,10 @@ namespace
         ArmorItem helmetWithVisor = Piece(2, kSlotHead | kEyeglasses, 8);
         ArmorItem hat = Piece(3, kSlotHat, 2);
         auto changes = ChooseArmor({glasses, helmetWithVisor, hat}, {});
-        CHECK(changes.size() == 1 && changes[0].form == 3);  // the hat, not the visor over the glasses
+        CHECK(changes.size() == 1 && changes[0].form == 2);  // a helmet of DT 8 replaces the glasses (guard 5)
+        helmetWithVisor.dt = 4;
+        changes = ChooseArmor({glasses, helmetWithVisor, hat}, {});
+        CHECK(changes.size() == 1 && changes[0].form == 3);  // a weak visor does not: the hat
     }
 
     void ArmorNoSwapOnEqualScore()

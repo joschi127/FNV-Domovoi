@@ -33,7 +33,7 @@ namespace domovoi
     {
         Log("%s", text.c_str());
         if (m_ini.Get().messages)
-            game::Message("Domovoi: " + text);
+            game::Message("Domovoi: " + text, (std::clamp)(m_ini.Get().messageSeconds, 1.0f, 30.0f));
     }
 
     void Domovoi::OnLoad()
@@ -57,6 +57,8 @@ namespace domovoi
         m_verifyAt = 0;
         m_emptyTried = 0;
         m_weaponHoldUntil = 0;
+        m_weaponHoldBack = 0;
+        m_closeLevelUpAt = 0;
     }
 
     void Domovoi::Tick()
@@ -69,11 +71,11 @@ namespace domovoi
             {
                 const Settings& s = m_ini.Get();
                 char line[384];
-                std::snprintf(line, sizeof(line), "settings: %s, messages %d, character %d (build %s%s), equip %d "
-                    "(margin %.1f; after container %d, barter %d, sleep/wait %d), weapons %d (better %.2f, %d magazines, "
+                std::snprintf(line, sizeof(line), "settings: %s, messages %d (%.0f s), character %d (build %s%s, close after %.1f s), equip %d "
+                    "(margin %.1f, clothing guard DT %.0f; after container %d, barter %d, sleep/wait %d), weapons %d (better %.2f, %d magazines, "
                     "%d rounds, hold %d s, out of ammo %d)", s.enabled ? "on" : "off",
-                    s.messages, s.character, s.build.c_str(), KnownBuild(s.build) ? "" : ": unknown, level-ups left "
-                    "to the player", s.equip, s.margin, s.afterContainer, s.afterBarter, s.afterSleepWait, s.weapons,
+                    s.messages, s.messageSeconds, s.character, s.build.c_str(), KnownBuild(s.build) ? "" : ": unknown, level-ups left "
+                    "to the player", s.levelUpCloseDelay, s.equip, s.margin, s.clothingGuardDT, s.afterContainer, s.afterBarter, s.afterSleepWait, s.weapons,
                     s.weaponBetter, s.weaponMinMagazines, s.weaponMinRounds, s.weaponHoldSeconds, s.weaponOutOfAmmo);
                 if (m_settingsLine != line)
                 {
@@ -130,6 +132,9 @@ namespace domovoi
         }
         else
             m_levelUpSince = 0;
+
+        if (m_closeLevelUpAt && GetTickCount64() >= m_closeLevelUpAt)
+            CloseLevelUp();
 
         if (m_verifyAt && m_frame >= m_verifyAt)
             Verify();
@@ -241,13 +246,27 @@ namespace domovoi
             Say(what + "; pick your perk");
             return;
         }
+        // Leave the filled menu in view for a moment: closing at once looked like a flicker (h30)
+        m_closeLevelUpAt = GetTickCount64() + static_cast<uint64_t>((std::clamp)(m_ini.Get().levelUpCloseDelay, 0.0f, 10.0f) * 1000);
+        m_closeLevelUpText = what;
+    }
+
+    void Domovoi::CloseLevelUp()
+    {
+        m_closeLevelUpAt = 0;
+        if (game::ActiveMenu() != game::kMenuLevelUp)
+        {
+            Log("level-up: the player closed the menu");
+            Say(m_closeLevelUpText);
+            return;
+        }
         if (!game::SetLevelUpPage(2))
         {
             Log("level-up: the menu did not close");
-            Say(what + "; press Done");
+            Say(m_closeLevelUpText + "; press Done");
             return;
         }
-        Say(what);
+        Say(m_closeLevelUpText);
     }
 
     void Domovoi::Tidy(const char* why)
@@ -255,6 +274,7 @@ namespace domovoi
         std::vector<ArmorItem> items;
         ArmorRules rules;
         rules.margin = m_ini.Get().margin;
+        rules.clothingGuardDT = m_ini.Get().clothingGuardDT;
         if (!game::ReadArmor(items, rules.powerArmorTraining))
         {
             Log("tidy (%s): armor can't be read", why);
@@ -358,15 +378,11 @@ namespace domovoi
         m_pending.push_back({c.form, text});
         m_verifyAt = m_frame + kVerifyFrames;
         m_weaponHoldUntil = GetTickCount64() + static_cast<uint64_t>((std::max)(0, m_ini.Get().weaponHoldSeconds)) * 1000;
+        m_weaponHoldBack = c.replaces;
     }
 
     void Domovoi::TidyWeapons(const char* why)
     {
-        if (GetTickCount64() < m_weaponHoldUntil)
-        {
-            Log("weapons (%s): a switch was made a short while ago; not now", why);
-            return;
-        }
         std::vector<WeaponItem> items;
         if (!game::ReadWeapons(items))
         {
@@ -389,6 +405,12 @@ namespace domovoi
         rules.minMagazines = s.weaponMinMagazines;
         rules.minRounds = s.weaponMinRounds;
         WeaponChange c = ChooseBetterWeapon(items, *held, rules);
+        // After a switch, not back to the weapon it replaced for a while (no back and forth); another one may come
+        if (c.form && c.form == m_weaponHoldBack && GetTickCount64() < m_weaponHoldUntil)
+        {
+            Log("weapons (%s): %08X was put away a short while ago; not back yet", why, c.form);
+            return;
+        }
         Log("weapons (%s): %zu weapons, %s", why, items.size(), c.form ? "a better one" : "keep the one in hand");
         if (c.form)
             SwitchWeapon(c, items);

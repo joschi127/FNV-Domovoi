@@ -212,7 +212,8 @@ namespace domovoi
                         continue;
                     displaced.push_back(w);
                     displacedScore += ArmorScore(*w);
-                    if (w->quest || w->factionGear || (w->enchanted && w->dt < kClothingMaxDT))
+                    if (w->quest || w->factionGear ||
+                        (w->enchanted && w->dt < kClothingMaxDT && item.dt < rules.clothingGuardDT))
                         protectedPiece = true;
                 }
                 if (protectedPiece)

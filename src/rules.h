@@ -106,10 +106,14 @@ namespace domovoi
     {
         bool powerArmorTraining = false;
         float margin = 1.0f;  // a new piece must score this much higher than what it displaces (at least kMinMargin)
+        // Worn clothing with an effect stays on only against candidates with a DT below this (rags, outfits);
+        // real armor (headset session h30: combat armor over the Vault 21 jumpsuit) replaces it
+        float clothingGuardDT = 5.0f;
     };
     constexpr float kMinMargin = 0.1f;
-    // Worn clothing with an effect (DT below this: lab coat, outfits, glasses) is worn for the effect and never taken
-    // off; armor with an effect (many of the game's armors have one) is compared like any other
+    // Worn clothing with an effect (DT below this: lab coat, outfits, glasses) is worn for the effect and taken off
+    // only for armor with a DT of at least ArmorRules::clothingGuardDT; armor with an effect (many of the game's
+    // armors have one) is compared like any other
     constexpr float kClothingMaxDT = 5.0f;
 
     // The score a piece is compared by: damage threshold, scaled down when worn out, plus a little resistance
@@ -124,8 +128,8 @@ namespace domovoi
     };
 
     // What to put on: body first, then head. A candidate takes off every worn piece whose slots overlap its own (as
-    // the game does); it is put on only if none of those is quest gear, faction gear or has a bonus effect (the
-    // player chose those) and it scores at least the margin more than all of them together. Into empty slots only
+    // the game does); it is put on only if none of those is quest gear, faction gear or clothing with a bonus
+    // effect while the candidate's DT is below the guard (the player chose those) and it scores at least the margin more than all of them together. Into empty slots only
     // pieces scoring at least the margin. Each stack (copy with its own condition) is its own item.
     std::vector<ArmorChange> ChooseArmor(const std::vector<ArmorItem>& items, const ArmorRules& rules);
 

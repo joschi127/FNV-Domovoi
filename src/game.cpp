@@ -590,8 +590,8 @@ namespace domovoi::game
         return "?";
     }
 
-    void Message(const std::string& text)
+    void Message(const std::string& text, float seconds)
     {
-        QueueUIMessage(text.c_str(), 0, nullptr, nullptr, 3.0f, false);
+        QueueUIMessage(text.c_str(), 0, nullptr, nullptr, seconds, false);
     }
 }

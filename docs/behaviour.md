@@ -14,7 +14,8 @@
    first of a general list (Educated, Comprehension, Toughness, Swift Learner, Strong Back, …). Never Intense
    Training, Tag! or Almost Perfect (choices only the player should make). A perk counts as added when its rank
    went up (JIP `HasPerkRank`).
-6. Domovoi closes the menu like Done and shows: "Domovoi: level 4: Guns +10, Speech +5; perk Lady Killer".
+6. The filled-in menu stays in view for `fCloseDelay` (1 s), then Domovoi closes it like Done and shows (for
+   `fMessageSeconds`, 6 s): "Domovoi: level 4: Guns +10, Speech +5; perk Lady Killer".
 7. When not everything could be done, the menu stays open with what is left and the message says so:
    - no perk fits, or more than one perk is due (perk-rate mods): the perk page stays open, "…; pick your perk";
    - a skill did not take or points are left: "…; assign the rest yourself";
@@ -37,9 +38,9 @@ Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medi
   replaced by a helmet that is weaker than the suit. Into an empty slot only pieces scoring at least `fMargin`.
 - Never: pieces that are not playable, quest items, faction gear (the game's faction disguise lists), power armor
   without the Power Armor Training perk.
-- It never takes off a worn piece that is faction gear, a quest item, or clothing with an effect (DT below 5: lab
-  coats, outfits with skill bonuses, glasses with a bonus, …): a candidate that would displace one of those is
-  skipped. Armor with an effect (many of the game's armors have one, for example metal and power armor) is compared
+- It never takes off a worn piece that is faction gear or a quest item. Clothing with an effect (DT below 5: lab
+  coats, jumpsuits and outfits with skill bonuses, glasses with a bonus, …) is taken off only for a piece with a DT
+  of at least `fClothingGuardDT` (5): real armor replaces the Vault 21 jumpsuit, rags do not (headset session h30). Armor with an effect (many of the game's armors have one, for example metal and power armor) is compared
   like any other piece.
 - The condition of each copy comes from JIP `GetItemRefCurrentHealth` (1 when undamaged).
 - Armor is put on through the game's own equip command; the message comes about 20 frames later, once the game
@@ -68,9 +69,8 @@ pistol, rifle, shotgun, melee weapon and so on stays.
 - **Better weapon** (`[Weapons]`): at the same calm moments as armor (after a container, a trader or sleeping/
   waiting), a weapon of the same kind is put in the hand if it does at least `fBetter` (15 %) more damage per second
   and you carry ammo for `iMinMagazines` (3) magazines, at least `iMinRounds` (20) rounds (all ammo types the weapon
-  takes count). After a switch Domovoi waits `iHoldSeconds` (120 s) before it looks for a better weapon again, so it
-  does not swap back and forth (wall-clock time, so it also runs in menus; a tidy-up skipped by it is not
-  repeated). The ammo rule applies to every weapon: a better launcher needs 20 rockets, a minigun 3 full belts. The
+  takes count). After a switch Domovoi does not switch back to the weapon it put away for `iHoldSeconds` (120 s), so it
+  does not swap back and forth (wall-clock time); another, better weapon may come at once (h30). The ammo rule applies to every weapon: a better launcher needs 20 rockets, a minigun 3 full belts. The
   moments are the `[Equip]` ones (`bAfterContainer`, `bAfterBarter`, `bAfterSleepWait`), also with `[Equip]
   bEnabled=0`. Message: "holding Sniper Rifle (48 DPS) instead of Hunting Rifle (31 DPS)".
 - **Out of ammo** (`bOutOfAmmo`): every few frames (no menu open, also in combat) Domovoi checks the ammo for the
