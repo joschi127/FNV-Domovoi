@@ -59,24 +59,24 @@ namespace domovoi
     const std::vector<Build>& Builds()
     {
         static const std::vector<Build> builds = {
-            // Speech leads (user 26.12.): it shortens many tedious quests of the main story and lets the final battle be
-            // settled in dialogue; 25 ahead puts it at 50 / 75 / 100 in the first three rounds
+            // Speech leads in every build (user 26.12.): it shortens many tedious quests of the main story and lets the
+            // final battle be settled in dialogue; 25 ahead puts it at 50 / 75 / 100 in the first three rounds
             {"gunslinger", "Gunslinger talker",
                 Steps({kGuns, kLockpick, kScience}, {kMedicine, kRepair}, kSpeech, 25),
                 {kEducated, kComprehension, kLadyKiller, kBlackWidow, kConfirmedBachelor, kGunslinger, kCowboy,
                     kRapidReload, kToughness, kFinesse, kBetterCriticals, kLivingAnatomy, kQuickDraw, kSniper}},
             {"energy", "Energy weapons scientist",
-                Steps({kEnergyWeapons, kScience, kRepair, kMedicine}, {kSpeech, kLockpick}),
+                Steps({kEnergyWeapons, kScience, kRepair, kMedicine}, {kLockpick}, kSpeech, 25),
                 {kEducated, kComprehension, kLadyKiller, kBlackWidow, kConfirmedBachelor, kCommando, kNerdRage,
                     kToughness, kPlasmaSpaz, kLaserCommander, kMeltdown, kFinesse, kBetterCriticals,
                     kLivingAnatomy, kComputerWhiz}},
             {"melee", "Melee tank",
-                Steps({kMeleeWeapons, kSurvival, kMedicine, kRepair}, {kBarter, kUnarmed}),
+                Steps({kMeleeWeapons, kSurvival, kMedicine, kRepair}, {kBarter, kUnarmed}, kSpeech, 25),
                 {kEducated, kToughness, kStrongBack, kSuperSlam, kPiercingStrike, kStonewall, kSlayer, kPackRat,
                     kBetterCriticals, kLivingAnatomy, kNinja, kFinesse, kLadyKiller, kBlackWidow,
                     kConfirmedBachelor}},
             {"sniper", "Sneaking sniper",
-                Steps({kGuns, kSneak, kLockpick, kScience}, {kSurvival, kMedicine}),
+                Steps({kGuns, kSneak, kLockpick, kScience}, {kSurvival, kMedicine}, kSpeech, 25),
                 {kEducated, kComprehension, kSniper, kCommando, kFinesse, kMisterSandman, kSilentRunning,
                     kLightStep, kRapidReload, kBetterCriticals, kNinja, kToughness, kLivingAnatomy, kInfiltrator}},
         };

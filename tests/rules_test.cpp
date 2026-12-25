@@ -102,6 +102,8 @@ namespace
         CHECK(speechAt100 >= 0);
         CHECK(speechAt100 < gunsAt100);
         CHECK(b.stages[0].skill == kSpeech && b.stages[0].target == 50);
+        for (const char* key : {"energy", "melee", "sniper"})
+            CHECK(FindBuild(key).stages[0].skill == kSpeech && FindBuild(key).stages[0].target == 50);
     }
 
     void NeverOverHundred()
