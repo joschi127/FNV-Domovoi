@@ -36,12 +36,16 @@ namespace domovoi
         }
 
         // Interleaved steps: every build skill reaches 25, then 50 ... so locks, terminals and speech checks of the
-        // early game open early, the way a player would spread the points
-        std::vector<Stage> Steps(std::initializer_list<Skill> main, std::initializer_list<Skill> side)
+        // early game open early, the way a player would spread the points. An optional lead skill goes first in every
+        // round and leadBy points ahead of the others (capped at 100)
+        std::vector<Stage> Steps(std::initializer_list<Skill> main, std::initializer_list<Skill> side,
+            Skill lead = kSkillCount, int leadBy = 0)
         {
             std::vector<Stage> steps;
             for (int target : {25, 50, 75, 100})
             {
+                if (lead != kSkillCount)
+                    steps.push_back({lead, std::min(kSkillMax, target + leadBy)});
                 for (Skill s : main)
                     steps.push_back({s, target});
                 if (target <= 75)
@@ -55,8 +59,10 @@ namespace domovoi
     const std::vector<Build>& Builds()
     {
         static const std::vector<Build> builds = {
+            // Speech leads (user 26.12.): it shortens many tedious quests of the main story and lets the final battle be
+            // settled in dialogue; 25 ahead puts it at 50 / 75 / 100 in the first three rounds
             {"gunslinger", "Gunslinger talker",
-                Steps({kGuns, kSpeech, kLockpick, kScience}, {kMedicine, kRepair}),
+                Steps({kGuns, kLockpick, kScience}, {kMedicine, kRepair}, kSpeech, 25),
                 {kEducated, kComprehension, kLadyKiller, kBlackWidow, kConfirmedBachelor, kGunslinger, kCowboy,
                     kRapidReload, kToughness, kFinesse, kBetterCriticals, kLivingAnatomy, kQuickDraw, kSniper}},
             {"energy", "Energy weapons scientist",

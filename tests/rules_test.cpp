@@ -68,9 +68,9 @@ namespace
         Allocation a = AllocateSkillPoints(b, base, 14);
         CHECK(a.spent == 14);
         CHECK(Sum(a.add) == 14);
-        // First stage: Guns to 25 (10 points), then Speech
-        CHECK(a.add[kGuns] == 10);
-        CHECK(a.add[kSpeech] == 4);
+        // First stage: Speech leads to 50 (35 points), so all 14 go there
+        CHECK(a.add[kSpeech] == 14);
+        CHECK(a.add[kGuns] == 0);
         CHECK(a.add[kBarter] == 0);
     }
 
@@ -78,11 +78,30 @@ namespace
     {
         const Build& b = FindBuild("gunslinger");
         Skills base = Flat(15);
-        base[kGuns] = 40;  // past the first Guns step
+        base[kSpeech] = 55;  // past the first Speech step (50)
+        base[kGuns] = 40;    // past the first Guns step
         Allocation a = AllocateSkillPoints(b, base, 12);
+        CHECK(a.add[kSpeech] == 0);
         CHECK(a.add[kGuns] == 0);
-        CHECK(a.add[kSpeech] == 10);
-        CHECK(a.add[kLockpick] == 2);
+        CHECK(a.add[kLockpick] == 10);
+        CHECK(a.add[kScience] == 2);
+    }
+
+    void SpeechLeadsTheGunslinger()
+    {
+        // Speech reaches 100 in the third round, before Guns gets past 75
+        const Build& b = FindBuild("gunslinger");
+        int speechAt100 = -1, gunsAt100 = -1;
+        for (size_t i = 0; i < b.stages.size(); ++i)
+        {
+            if (b.stages[i].skill == kSpeech && b.stages[i].target == 100 && speechAt100 < 0)
+                speechAt100 = static_cast<int>(i);
+            if (b.stages[i].skill == kGuns && b.stages[i].target == 100 && gunsAt100 < 0)
+                gunsAt100 = static_cast<int>(i);
+        }
+        CHECK(speechAt100 >= 0);
+        CHECK(speechAt100 < gunsAt100);
+        CHECK(b.stages[0].skill == kSpeech && b.stages[0].target == 50);
     }
 
     void NeverOverHundred()
@@ -466,6 +485,7 @@ int main()
         {"BuildsAreSane", BuildsAreSane},
         {"SpendsAllPointsInStageOrder", SpendsAllPointsInStageOrder},
         {"SkipsReachedStages", SkipsReachedStages},
+        {"SpeechLeadsTheGunslinger", SpeechLeadsTheGunslinger},
         {"NeverOverHundred", NeverOverHundred},
         {"AllAtHundredSpendsNothing", AllAtHundredSpendsNothing},
         {"ZeroPoints", ZeroPoints},

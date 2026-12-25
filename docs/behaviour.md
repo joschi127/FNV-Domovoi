@@ -21,7 +21,9 @@
    - a skill did not take or points are left: "…; assign the rest yourself";
    - the points or skills can't be read, or `sBuild` is unknown: nothing is changed, the menu is yours.
 
-Builds: `gunslinger` (Guns, Speech, Lockpick, Science; side Medicine, Repair), `energy` (Energy Weapons, Science,
+Builds: `gunslinger` (Speech first and 25 points ahead, so 50 / 75 / 100 in the first three rounds: it shortens many
+quests of the main story and lets the final battle be settled in dialogue; then Guns, Lockpick, Science; side Medicine,
+Repair), `energy` (Energy Weapons, Science,
 Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medicine, Repair; side Barter, Unarmed),
 `sniper` (Guns, Sneak, Lockpick, Science; side Survival, Medicine).
 
