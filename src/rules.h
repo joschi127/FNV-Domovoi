@@ -160,7 +160,7 @@ namespace domovoi
         bool playable = true;
     };
 
-    // Same kind: the game's weapon type, and shotgun or not, and scoped or not (a sniper rifle is never swapped for a
+    // Same kind: the game's weapon type and skill (a grenade rifle is a rifle, but Explosives), and shotgun or not, and scoped or not (a sniper rifle is never swapped for a
     // shotgun or an unscoped rifle)
     bool SameKind(const WeaponItem& a, const WeaponItem& b);
     // Grenades, mines and thrown weapons are used up: never chosen, never replaced

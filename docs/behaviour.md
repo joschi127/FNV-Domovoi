@@ -43,6 +43,7 @@ Repair, Medicine; side Speech, Lockpick), `melee` (Melee Weapons, Survival, Medi
   of at least `fClothingGuardDT` (5): real armor replaces the Vault 21 jumpsuit, rags do not (headset session h30). Armor with an effect (many of the game's armors have one, for example metal and power armor) is compared
   like any other piece.
 - The condition of each copy comes from JIP `GetItemRefCurrentHealth` (1 when undamaged).
+- A piece the game refuses to put on ("You cannot equip this item") is not tried again until the next load.
 - Armor is put on through the game's own equip command; the message comes about 20 frames later, once the game
   shows the piece as worn (if the game refused it, only the log says so).
 - The first time faction armor is worn the game shows its own tutorial box; Domovoi never puts faction armor on.
@@ -53,7 +54,8 @@ Only the weapon in hand is looked at, and only weapons **of the same kind** repl
 pistol, rifle, shotgun, melee weapon and so on stays.
 
 - **Kind**: the game's weapon type (pistol, energy pistol, rifle, automatic rifle, energy rifle, heavy weapon,
-  launcher, one-handed or two-handed melee, unarmed), and in addition shotgun or not (more than one projectile) and
+  launcher, one-handed or two-handed melee, unarmed) and its skill (a grenade rifle is a rifle, but Explosives), and
+  in addition shotgun or not (more than one projectile) and
   scoped or not (built-in scope or an installed scope mod). A sniper rifle is never swapped for a shotgun or an
   unscoped rifle. Grenades, mines and thrown weapons are never chosen and never replaced.
 - **Score**: damage per second as the game works it out for the Pip-Boy (JohnnyGuitar `GetCalculatedWeaponDPS`,

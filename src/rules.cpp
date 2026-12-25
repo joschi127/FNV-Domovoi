@@ -254,7 +254,7 @@ namespace domovoi
 
     bool SameKind(const WeaponItem& a, const WeaponItem& b)
     {
-        return a.type == b.type && (a.projectiles > 1) == (b.projectiles > 1) && a.scoped == b.scoped;
+        return a.type == b.type && a.skill == b.skill && (a.projectiles > 1) == (b.projectiles > 1) && a.scoped == b.scoped;
     }
 
     bool Throwable(int type)

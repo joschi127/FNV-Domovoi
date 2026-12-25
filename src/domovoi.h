@@ -52,6 +52,7 @@ namespace domovoi
             std::string text;
         };
         std::vector<Pending> m_pending;
+        std::vector<uint32_t> m_refused;  // armor the game refused to put on: not tried again until the next load
         uint64_t m_verifyAt = 0;
         uint32_t m_emptyTried = 0;        // out-of-ammo switch already tried for this weapon (until it has ammo again)
         uint64_t m_weaponHoldUntil = 0;   // no switch back to m_weaponHoldBack before this time (GetTickCount64)

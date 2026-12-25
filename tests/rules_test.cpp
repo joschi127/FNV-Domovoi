@@ -364,6 +364,13 @@ namespace
         CHECK(ChooseBetterWeapon(items, hunting, WeaponRules{}).form == 0);
         CHECK(!SameKind(sniper, hunting));
         CHECK(!SameKind(hunting, shotgun));
+        // Fameboy log 25.12.: Varmint Rifle out of ammo -> Mercenary's Grenade Rifle (both rifles, but Explosives)
+        WeaponItem varmint = Gun(5, kRifle, 11, 0, 5);
+        WeaponItem grenadeRifle = Gun(6, kRifle, 27, 20, 1);
+        grenadeRifle.skill = kExplosives;
+        CHECK(!SameKind(varmint, grenadeRifle));
+        WeaponChange c = ChooseWeaponWithAmmo({varmint, grenadeRifle}, varmint);
+        CHECK(c.form == 0);  // no other Guns weapon with ammo: nothing
     }
 
     void WeaponStacksAndCondition()

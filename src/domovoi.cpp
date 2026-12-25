@@ -61,6 +61,7 @@ namespace domovoi
         m_weaponHoldBack = 0;
         m_closeLevelUpAt = 0;
         m_carryCheckAt = 0;
+        m_refused.clear();
     }
 
     void Domovoi::Tick()
@@ -303,6 +304,10 @@ namespace domovoi
                 Log("  armor %08X slots %X DT %.1f DR %.1f condition %.2f score %.2f%s%s%s%s%s", i.form, i.slots, i.dt,
                     i.dr, i.health, ArmorScore(i), i.equipped ? " worn" : "", i.quest ? " quest" : "",
                     i.factionGear ? " faction" : "", i.enchanted ? " effect" : "", i.playable ? "" : " unplayable");
+        // Pieces the game refused earlier ("You cannot equip this item") are left out, so the message does not repeat
+        items.erase(std::remove_if(items.begin(), items.end(), [&](const ArmorItem& i) {
+            return !i.equipped && std::find(m_refused.begin(), m_refused.end(), i.form) != m_refused.end();
+        }), items.end());
         std::vector<ArmorChange> changes = ChooseArmor(items, rules);
         Log("tidy (%s): %zu armor pieces, %zu change(s)", why, items.size(), changes.size());
         for (const ArmorChange& c : changes)
@@ -342,7 +347,12 @@ namespace domovoi
             if (game::Worn(p.form))
                 Say(p.text);
             else
-                Log("tidy: %08X is not worn after equipping (the game refused it)", p.form);
+            {
+                Log("tidy: %08X is not worn after equipping (the game refused it); not tried again until the next load",
+                    p.form);
+                if (m_refused.size() < 64)
+                    m_refused.push_back(p.form);
+            }
         }
         m_pending.clear();
     }
