@@ -31,6 +31,8 @@ namespace domovoi
         int weaponMinRounds = 20;
         int weaponHoldSeconds = 120;
         bool weaponOutOfAmmo = true;
+        // Carry weight: raised once per character to at least this (0: off); ModAV, so it stays in the save
+        int carryWeight = 0;
         // Test aids
         bool tidyAfterLoad = false;
         bool tidyNow = false;  // set to 1 to tidy up once; Domovoi writes it back to 0

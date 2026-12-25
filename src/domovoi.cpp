@@ -39,6 +39,7 @@ namespace domovoi
     void Domovoi::OnLoad()
     {
         OnLeaveGame();
+        m_carryCheckAt = m_frame + kAfterLoadFrames;
         if (m_ini.Get().enabled && m_ini.Get().tidyAfterLoad)
         {
             m_tidyAt = m_frame + kAfterLoadFrames;
@@ -59,6 +60,7 @@ namespace domovoi
         m_weaponHoldUntil = 0;
         m_weaponHoldBack = 0;
         m_closeLevelUpAt = 0;
+        m_carryCheckAt = 0;
     }
 
     void Domovoi::Tick()
@@ -77,6 +79,7 @@ namespace domovoi
                     s.messages, s.messageSeconds, s.character, s.build.c_str(), KnownBuild(s.build) ? "" : ": unknown, level-ups left "
                     "to the player", s.levelUpCloseDelay, s.equip, s.margin, s.clothingGuardDT, s.afterContainer, s.afterBarter, s.afterSleepWait, s.weapons,
                     s.weaponBetter, s.weaponMinMagazines, s.weaponMinRounds, s.weaponHoldSeconds, s.weaponOutOfAmmo);
+                m_carryCheckAt = m_frame + 1;  // the value may have changed
                 if (m_settingsLine != line)
                 {
                     m_settingsLine = line;
@@ -132,6 +135,21 @@ namespace domovoi
         }
         else
             m_levelUpSince = 0;
+
+        if (m_carryCheckAt && m_frame >= m_carryCheckAt && m_menu == 0)
+        {
+            m_carryCheckAt = 0;
+            if (s.carryWeight > 0)
+            {
+                int before = game::RaiseCarryWeight(s.carryWeight);
+                if (before > 0)
+                    Say("carry weight " + std::to_string(before) + " -> " + std::to_string(before + s.carryWeight));
+                else if (before < 0)
+                    Log("carry weight %d, at least %d: nothing to do", -before, s.carryWeight);
+                else
+                    Log("carry weight: the call failed");
+            }
+        }
 
         if (m_closeLevelUpAt && GetTickCount64() >= m_closeLevelUpAt)
             CloseLevelUp();

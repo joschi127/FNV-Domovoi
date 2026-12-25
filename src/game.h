@@ -35,6 +35,9 @@ namespace domovoi::game
     // No menu, not in combat, alive, not sitting: a moment where tidying up does not get in the way
     bool CalmMoment();
     int PlayerLevel();
+    // Raises the carry weight by bonus if it is below bonus: the carry weight before, negative if nothing was done,
+    // 0 if the call failed
+    int RaiseCarryWeight(int bonus);
 
     // -------- Level-up --------
     bool ReadSkills(Skills& base);

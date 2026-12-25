@@ -56,6 +56,7 @@ namespace domovoi
         uint32_t m_emptyTried = 0;        // out-of-ammo switch already tried for this weapon (until it has ammo again)
         uint64_t m_weaponHoldUntil = 0;   // no switch back to m_weaponHoldBack before this time (GetTickCount64)
         uint32_t m_weaponHoldBack = 0;    // the weapon the last switch put away
+        uint64_t m_carryCheckAt = 0;      // check the carry weight from this frame on (0: nothing pending)
         uint64_t m_closeLevelUpAt = 0;    // close the filled level-up menu at this time (GetTickCount64; 0: nothing)
         std::string m_closeLevelUpText;   // the message once it closed
     };

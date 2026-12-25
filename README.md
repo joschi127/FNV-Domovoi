@@ -12,6 +12,9 @@ A small helper for *Fallout: New Vegas* that takes the fiddly menu work off your
   for your pistol, with enough ammo for it), and when the ammo for the weapon in your hand runs out it switches
   right away, also in a fight, to the best weapon of the same kind that still has ammo.
 
+- **Carry weight** (optional, off by default): `[Character] iCarryWeight` raises the carry weight of every character
+  you load once to at least that value (it stays in the save).
+
 It never touches faction disguises, quest items, clothing with special effects you wear on purpose (for example a lab
 coat) unless real armor (DT 5 or more) beats it, or power armor without training. There is no ESP: nothing is added to your load order or your save.
 

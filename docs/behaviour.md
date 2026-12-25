@@ -98,3 +98,10 @@ pistol, rifle, shotgun, melee weapon and so on stays.
   effect, the next tidy-up puts the stronger one back on. Possible remedy (not built): leave a slot alone whose worn
   piece the player changed since Domovoi's last tidy-up.
 - Delays are counted in frames, so they are shorter at 90 fps than at 60 fps.
+
+## Carry weight (optional)
+
+- `[Character] iCarryWeight` (0 = off). About 3 s after a save is loaded, and when the INI changes, Domovoi
+  checks `player.GetAV CarryWeight`; if it is below the value it adds the value once with `ModAV CarryWeight`
+  (message "carry weight 190 -> 10190"). The bonus is kept in the save, so it is not added twice. Setting it back
+  to 0 does not remove it: `player.modav carryweight -<value>` in the console does.

@@ -46,7 +46,7 @@ namespace domovoi::game
         enum Id
         {
             kActiveMenu, kCalm, kLevel, kSkills, kMenuSkillPoints, kMenuPerks, kPerks, kAddPerk, kPage, kClearPoints,
-            kArmor, kPowerArmorTraining, kEquip, kWorn, kName, kWeapons, kWeaponInHand, kEquipWeapon,
+            kArmor, kPowerArmorTraining, kEquip, kWorn, kName, kWeapons, kWeaponInHand, kEquipWeapon, kCarryWeight,
             kAddSkillFirst,  // one per skill
             kCount = kAddSkillFirst + kSkillCount
         };
@@ -97,6 +97,11 @@ namespace domovoi::game
                 "endif\n"
                 "SetFunctionValue iCalm")};
             g_functions[kLevel] = {"PlayerLevel", Fn("", "SetFunctionValue player.GetLevel")};
+            // Raise the carry weight by iBonus once (ModAV, kept in the save) if it is still below iBonus;
+            // the carry weight before, as a negative number if nothing was done
+            g_functions[kCarryWeight] = {"CarryWeight", Fn("int iBonus",
+                "int iNow\nlet iNow := player.GetAV CarryWeight\nif iNow >= iBonus\n SetFunctionValue (0 - iNow)\n"
+                " return\nendif\nplayer.ModAV CarryWeight iBonus\nSetFunctionValue iNow")};
             std::string skills = "array_var aSkills\nlet aSkills := ar_List ";
             for (int s = 0; s < kSkillCount; ++s)
                 skills += std::string(s ? ", " : "") + "(player.GetBaseAV " + kSkillNames[s] + ")";
@@ -410,6 +415,14 @@ namespace domovoi::game
     bool CalmMoment()
     {
         return Number(kCalm, 0) != 0;
+    }
+
+    int RaiseCarryWeight(int bonus)
+    {
+        Element result;
+        if (!CallInt(kCarryWeight, result, bonus) || result.GetType() != Element::kType_Numeric)
+            return 0;
+        return static_cast<int>(result.GetNumber());
     }
 
     int PlayerLevel()
