@@ -184,7 +184,9 @@ Off by default (`[Selling] bEnabled=0`).
   "unique" (the game's unique variants: Lucky, Maria, Ratslayer, the GRA uniques, Christine's COS Recon Armor ...);
   misc items with a value whose editor ID marks them as more than junk: schematics, recipes, Lucky 38 and Novac
   house upgrades, Gun Runners' Arsenal ammo boxes, bobby pins, NCR and Legion money, dogtags and ears, keycards,
-  tokens, lottery tickets, and side quest items (editor IDs `V..`, `MS..`, `FF..`, `HV..`, `NVCC..`). Add your own
+  tokens, lottery tickets, pass cards, Old World Blues' Sink upgrades, Lonesome Road's Roughin' It! kits, the parts
+  quests and repairs ask for (sensor module, fission battery, conductor, pilot light; also where no recipe takes
+  them), and side quest items (editor IDs `V..`, `MS..`, `FF..`, `HV..`, `NVCC..`). Add your own
   lines the same way.
 - **Co-op (New Vegas True Co-op)**: selling uses the same commands a mod script would; it moves items and caps between
   the player and the merchant's container, which the co-op mod syncs like a trade by hand. Risks, untested with two

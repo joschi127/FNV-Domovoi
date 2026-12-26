@@ -8,7 +8,9 @@ Which items it lists (each master's own records, not its overrides of other mast
 - misc items that matter beyond their value although the game does not mark them as quest items (MISC_KEEP below):
   bobby pins, NCR and Legion money, dogtags and ears (traded in for reputation), schematics and recipes, house
   upgrades of the Lucky 38 and the Novac motel, Gun Runners' Arsenal ammo boxes (ammo is never sold), and items of
-  side quests (editor IDs V.., MS.., FF.., HV.., NVCC..).
+  side quests (editor IDs V.., MS.., FF.., HV.., NVCC..), Sink upgrades of Old World Blues, Roughin' It! kits of
+  Lonesome Road, pass cards, and parts that quests and repairs ask for (sensor module, fission battery, conductor,
+  pilot light; kept even where no recipe takes them).
 Items with a base value of fRareValue (1000) or more and quest items are kept anyway and need no line.
 """
 import os
@@ -22,7 +24,8 @@ MASTERS = ["FalloutNV.esm", "DeadMoney.esm", "HonestHearts.esm", "OldWorldBlues.
 UNIQUE = re.compile(r"unique", re.I)
 MISC_KEEP = [re.compile(p, re.I) for p in (
     r"^(Schematics|Recipes|L38Upgrade|HD00|BoxAmmo)", r"^Lockpick$", r"Dogtag|Holotag", r"^(Legion)?Ear$",
-    r"^(NCR|Legion)Money", r"^(HV|NVCC|MS\d|FF)", r"Keycard|Passport|PlatinumChip|Token|Lottery|Ledger|Journal|Holodisk")]
+    r"^(NCR|Legion)Money", r"^(HV|NVCC|MS\d|FF)", r"Keycard|Passport|PlatinumChip|Token|Lottery|Ledger|Journal|Holodisk",
+    r"SinkUpgrade|RoughinIt|PassCard", r"^(SensorModule|FissionBattery|Conductor|PilotLight)$")]
 MISC_KEEP_CASE = [re.compile(r"^V[A-Z]{2}")]  # Vegas quest props (VMS.., VRRC.., VFS.., VHD..), case matters
 
 
