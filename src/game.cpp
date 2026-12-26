@@ -645,7 +645,8 @@ namespace domovoi::game
     bool SetHotkey(int slot, uint32_t form)
     {
         Element result;
-        return slot >= 0 && slot < kHotkeySlots && CallIntForm(kSetHotkey, result, slot + 1, LookupForm(form)) &&
+        TESForm* f = LookupForm(form);  // SetHotkeyItem dereferences the form: never pass a null one
+        return f && slot >= 0 && slot < kHotkeySlots && CallIntForm(kSetHotkey, result, slot + 1, f) &&
             result.GetNumber() > 0;
     }
 
