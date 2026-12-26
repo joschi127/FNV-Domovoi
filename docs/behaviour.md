@@ -157,6 +157,10 @@ Off by default (`[Selling] bEnabled=0`).
   (checked in run c124 for 9mm Pistol, .357 Magnum Revolver and Leather Armor at several conditions, Acoustic Guitar,
   Golden Gecko Egg, Carton of Cigarettes, and against a sale by hand). Exact halves round down, so Domovoi never pays
   more than the game would; weapon mods add to the game's price but are not paid for (less, never more).
+- **Stacks**: the game rounds each item (run c124 r3: 10 Iron of value 2 sold by hand brought 10 caps; rounding the
+  sum would give 11). The two rules differ only for cheap items, so a stack brings the smaller of `count x rounded
+  price` and `floor(count x unrounded price)`: 3 Golden Gecko Eggs bring 81 (not 82), 10 items of value 1 bring 5
+  (the game may pay 10 there; never more).
 - **At most the merchant's caps**: the caps in the goods container; the most valuable stacks first, smaller ones fill
   up what is left. A stack is sold or kept as a whole.
 - **What is looked at**: weapons, armor and misc items (object types 40, 24, 31); ammo, aid, keys, notes and caps
