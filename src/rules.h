@@ -281,6 +281,7 @@ namespace domovoi
         int count = 1;            // items in this stack
         int value = 0;            // the item's base value (GetValue)
         int price = 0;            // caps the merchant pays for one item of this stack (condition, barter); 0: nothing
+        float worth = 0;          // the same before rounding (0: unknown, StackPrice uses price)
         float health = 1;         // condition 0..1 of this stack (1 for items without condition)
         uint32_t mods = 0;        // weapon mods of this stack
         bool equipped = false;
@@ -323,4 +324,10 @@ namespace domovoi
     // The merchant's price for one item: the value scaled by the condition the way the game scales it, times the barter
     // menu's sell factor, rounded to the nearest cap like the game (ties down: never more than the game would pay)
     int SellPrice(int value, float health, float sellFactor, bool hasCondition);
+    // The same before rounding
+    float SellWorth(int value, float health, float sellFactor, bool hasCondition);
+    // What <count> items of the stack bring: the game rounds each item (c124: 10 Iron of value 2 at a sell factor of
+    // 0.549 paid 10 caps, not 11); should it round the sum instead, floor(count x worth) is less, so the smaller of both
+    // is taken: never more than the game would pay
+    int StackPrice(const SellItem& item, int count);
 }

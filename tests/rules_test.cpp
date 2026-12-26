@@ -859,6 +859,27 @@ namespace
         CHECK(SellPrice(100, 0.0f, 0.549f, true) == 0);
         CHECK(SellPrice(0, 1.0f, 0.549f, true) == 0);
         CHECK(SellPrice(100, 1.0f, 0.0f, true) == 0);
+        CHECK(std::fabs(SellWorth(50, 1.0f, 0.549f, false) - 27.45f) < 0.001f);
+    }
+
+    void StackPrices()
+    {
+        // c124 r3: 10 Iron (value 2) at a sell factor of 0.549 paid 10 caps (each item rounded; the sum would be 11)
+        SellItem iron = Junk(1, 2, SellPrice(2, 1.0f, 0.549f, false), 10);
+        iron.worth = SellWorth(2, 1.0f, 0.549f, false);
+        CHECK(StackPrice(iron, 10) == 10);
+        // Value 1: each item rounds up to 1, the floored sum is 5: the smaller one is paid
+        SellItem treat = Junk(2, 1, SellPrice(1, 1.0f, 0.549f, false), 10);
+        treat.worth = SellWorth(1, 1.0f, 0.549f, false);
+        CHECK(treat.price == 1);
+        CHECK(StackPrice(treat, 10) == 5);
+        // Three eggs of 27.45: 27 each = 81 (less than the floored sum 82)
+        SellItem egg = Junk(3, 50, 27, 3);
+        egg.worth = 27.45f;
+        CHECK(StackPrice(egg, 3) == 81);
+        // Without a known worth the rounded price counts; nothing for no items
+        CHECK(StackPrice(Junk(4, 10, 5, 4), 4) == 20);
+        CHECK(StackPrice(egg, 0) == 0);
     }
 }
 
@@ -912,6 +933,7 @@ int main()
         {"SellMisc", SellMisc},
         {"SellMerchantCaps", SellMerchantCaps},
         {"SellPrices", SellPrices},
+        {"StackPrices", StackPrices},
     };
     for (auto& [name, test] : tests)
     {

@@ -602,7 +602,7 @@ namespace domovoi
         }
     }
 
-    int SellPrice(int value, float health, float sellFactor, bool hasCondition)
+    float SellWorth(int value, float health, float sellFactor, bool hasCondition)
     {
         if (value <= 0 || sellFactor <= 0.0f)
             return 0;
@@ -610,10 +610,24 @@ namespace domovoi
         // The game scales the value of items with condition by condition^1.5 (the barter menu's list shows it; c124)
         if (hasCondition)
             worth *= std::pow(std::clamp(static_cast<double>(health), 0.0, 1.0), 1.5);
+        return static_cast<float>(worth * sellFactor);
+    }
+
+    int SellPrice(int value, float health, float sellFactor, bool hasCondition)
+    {
         // The game rounds each item's price to the nearest cap (c124: 9mm Pistol 100 at full condition -> 55 with a
         // sell factor of 0.549). A hair below one half rounds down, so we never pay more than the game would.
-        double price = worth * sellFactor;
-        return static_cast<int>(std::floor(price + 0.499));
+        return static_cast<int>(std::floor(SellWorth(value, health, sellFactor, hasCondition) + 0.499));
+    }
+
+    int StackPrice(const SellItem& item, int count)
+    {
+        if (count <= 0 || item.price <= 0)
+            return 0;
+        long long perItem = static_cast<long long>(item.price) * count;
+        if (item.worth > 0)
+            perItem = std::min(perItem, static_cast<long long>(std::floor(static_cast<double>(item.worth) * count + 1e-4)));
+        return static_cast<int>(std::min(perItem, 2000000000LL));
     }
 
     SellPlan ChooseSales(const std::vector<SellItem>& items, const SellRules& rules, int merchantCaps)
@@ -706,7 +720,7 @@ namespace domovoi
             }
             candidates.push_back(n);
         }
-        auto total = [&](size_t n) { return static_cast<long long>(items[n].price) * std::max(items[n].count, 1); };
+        auto total = [&](size_t n) { return static_cast<long long>(StackPrice(items[n], std::max(items[n].count, 1))); };
         std::stable_sort(candidates.begin(), candidates.end(), [&](size_t a, size_t b) { return total(a) > total(b); });
         long long left = std::max(merchantCaps, 0);
         for (size_t n : candidates)

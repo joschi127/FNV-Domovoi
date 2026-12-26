@@ -669,7 +669,9 @@ namespace domovoi
         {
             item.hotkey = std::find(hotkeys.begin(), hotkeys.end(), item.form) != hotkeys.end();
             item.listed = std::binary_search(listed.begin(), listed.end(), item.form);
-            item.price = SellPrice(item.value, item.health, merchant.sellFactor, item.category != SellCategory::kMisc);
+            bool condition = item.category != SellCategory::kMisc;
+            item.price = SellPrice(item.value, item.health, merchant.sellFactor, condition);
+            item.worth = SellWorth(item.value, item.health, merchant.sellFactor, condition);
         }
         SellRules rules;
         rules.keepWeapons = s.sellKeepWeapons;
@@ -732,7 +734,7 @@ namespace domovoi
                 continue;
             }
             // Never pay for more than the plan counted (a stack the game merged with another one)
-            int paid = (std::min)(moved, item.count) * item.price;
+            int paid = StackPrice(item, (std::min)(moved, item.count));
             sold += moved;
             owed += paid;
             Log("selling: %s x%d (condition %.0f %%, value %d) for %d caps", game::Name(item.form).c_str(), moved,
