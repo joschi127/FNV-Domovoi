@@ -262,4 +262,64 @@ namespace domovoi
     // kOff and the ammo swap slot keep what they have, and their items are never taken for another cell.
     Hotkeys ChooseHotkeys(const std::vector<WeaponItem>& weapons, const std::vector<AidItem>& aid,
         const HotkeyLayout& layout, const Hotkeys& current);
+
+    // -------- Selling --------
+
+    enum class SellCategory
+    {
+        kWeapon,
+        kArmor,
+        kMisc,
+    };
+
+    // One stack in the player's inventory that selling looks at (weapons, armor, misc items; never ammo, aid, keys or
+    // notes, which the plugin does not even read)
+    struct SellItem
+    {
+        SellCategory category = SellCategory::kMisc;
+        uint32_t form = 0;
+        int count = 1;            // items in this stack
+        int value = 0;            // the item's base value (GetValue)
+        int price = 0;            // caps the merchant pays for one item of this stack (condition, barter); 0: nothing
+        float health = 1;         // condition 0..1 of this stack (1 for items without condition)
+        uint32_t mods = 0;        // weapon mods of this stack
+        bool equipped = false;
+        bool quest = false;
+        bool playable = true;
+        bool hotkey = false;      // on one of the game's hotkeys (the quick wheel)
+        bool listed = false;      // in the INI's list of items never sold ([SellingKeep]: unique items and the like)
+        bool craftingPart = false;  // input of a crafting recipe
+        WeaponItem weapon;        // kWeapon: kind and damage per second
+        uint32_t caliber = 0;     // kWeapon: the first ammo of its ammo list (0: needs none)
+        ArmorItem armor;          // kArmor: slots, DT, effect, faction gear
+    };
+
+    struct SellRules
+    {
+        int keepWeapons = 2;      // per weapon kind (SameKind) the best this many are kept
+        int keepArmor = 2;        // per armor slot (body, head) the best this many are kept
+        float rareValue = 1000;   // items with at least this base value are never sold
+        bool powerArmorTraining = false;  // without it power armor ranks last when the best armor is picked
+    };
+
+    struct SellPlan
+    {
+        std::vector<size_t> sell;  // indices into the items, most valuable stack first
+        int caps = 0;              // what the merchant pays for all of them
+        int items = 0;             // items (not stacks) sold
+        int leftForCaps = 0;       // stacks that would have been sold but the merchant has not enough caps
+        std::vector<const char*> why;  // per item: why it stays (nullptr: sold)
+    };
+
+    // What to sell: weapons beyond the best keepWeapons of each kind, except that every ammo type (caliber) a
+    // carried weapon fires keeps its best weapon; armor beyond the best keepArmor per slot (body, head); misc items with
+    // a value that are not crafting parts. Never: equipped, quest, unplayable, hotkey or listed items, items worth
+    // rareValue or more, faction gear, clothing with an effect, thrown weapons, armor of no body or head slot, items the
+    // merchant pays nothing for. Kept items (also the never-sold ones) count towards the best of their kind. A stack is
+    // kept or sold as a whole. At most <merchantCaps> caps: the most valuable stacks first, smaller ones fill up.
+    SellPlan ChooseSales(const std::vector<SellItem>& items, const SellRules& rules, int merchantCaps);
+
+    // The merchant's price for one item: the value scaled by the condition the way the game scales it, times the barter
+    // menu's sell factor, rounded to the nearest cap like the game (ties down: never more than the game would pay)
+    int SellPrice(int value, float health, float sellFactor, bool hasCondition);
 }

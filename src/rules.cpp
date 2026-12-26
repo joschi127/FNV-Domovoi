@@ -541,4 +541,182 @@ namespace domovoi
         }
         return out;
     }
+
+    // -------- Selling --------
+
+    namespace
+    {
+        // Why an item is never sold, whatever else is carried (nullptr: it may be sold)
+        const char* NeverSold(const SellItem& i, const SellRules& rules)
+        {
+            if (i.equipped)
+                return "equipped";
+            if (i.quest)
+                return "quest item";
+            if (!i.playable)
+                return "not playable";
+            if (i.hotkey)
+                return "on the quick wheel";
+            if (i.listed)
+                return "rare (listed)";
+            if (static_cast<float>(i.value) >= rules.rareValue)
+                return "rare (value)";
+            switch (i.category)
+            {
+            case SellCategory::kWeapon:
+                if (Throwable(i.weapon.type))
+                    return "thrown weapon";
+                break;
+            case SellCategory::kArmor:
+                if (i.armor.factionGear)
+                    return "faction gear";
+                if (i.armor.enchanted && i.armor.dt < kClothingMaxDT)
+                    return "clothing with an effect";
+                if (GroupOf(i.armor.slots) == ArmorGroup::kNone)
+                    return "not body or head";
+                break;
+            case SellCategory::kMisc:
+                if (i.craftingPart)
+                    return "crafting part";
+                if (i.value <= 0)
+                    return "no value";
+                break;
+            }
+            return nullptr;
+        }
+
+        // Marks the best <keep> items (by count) of each group as kept: <order> lists the indices of one group, best
+        // first. A stack that reaches into the kept number is kept whole.
+        void KeepBest(const std::vector<size_t>& order, const std::vector<SellItem>& items, int keep,
+            const char* reason, std::vector<const char*>& why)
+        {
+            int kept = 0;
+            for (size_t index : order)
+            {
+                if (kept >= keep)
+                    break;
+                kept += std::max(items[index].count, 1);
+                if (!why[index])
+                    why[index] = reason;
+            }
+        }
+    }
+
+    int SellPrice(int value, float health, float sellFactor, bool hasCondition)
+    {
+        if (value <= 0 || sellFactor <= 0.0f)
+            return 0;
+        double worth = value;
+        // The game scales the value of items with condition by condition^1.5 (the barter menu's list shows it; c124)
+        if (hasCondition)
+            worth *= std::pow(std::clamp(static_cast<double>(health), 0.0, 1.0), 1.5);
+        // The game rounds each item's price to the nearest cap (c124: 9mm Pistol 100 at full condition -> 55 with a
+        // sell factor of 0.549). A hair below one half rounds down, so we never pay more than the game would.
+        double price = worth * sellFactor;
+        return static_cast<int>(std::floor(price + 0.499));
+    }
+
+    SellPlan ChooseSales(const std::vector<SellItem>& items, const SellRules& rules, int merchantCaps)
+    {
+        SellPlan plan;
+        plan.why.assign(items.size(), nullptr);
+        for (size_t n = 0; n < items.size(); ++n)
+            plan.why[n] = NeverSold(items[n], rules);
+
+        // Weapons: per kind the best by damage per second (ties: lighter) are kept; never-sold ones count too
+        std::vector<size_t> weapons;
+        for (size_t n = 0; n < items.size(); ++n)
+            if (items[n].category == SellCategory::kWeapon && items[n].playable && !Throwable(items[n].weapon.type))
+                weapons.push_back(n);
+        auto better = [&](size_t a, size_t b) {
+            const WeaponItem& x = items[a].weapon;
+            const WeaponItem& y = items[b].weapon;
+            if (x.dps != y.dps)
+                return x.dps > y.dps;
+            return x.weight < y.weight;
+        };
+        std::sort(weapons.begin(), weapons.end(), better);
+        std::vector<bool> grouped(items.size(), false);
+        for (size_t n : weapons)
+        {
+            if (grouped[n])
+                continue;
+            std::vector<size_t> kind;
+            for (size_t m : weapons)
+                if (!grouped[m] && SameKind(items[m].weapon, items[n].weapon))
+                {
+                    kind.push_back(m);
+                    grouped[m] = true;
+                }
+            KeepBest(kind, items, rules.keepWeapons, "best of its kind", plan.why);
+        }
+        // Every caliber a carried weapon fires keeps a weapon for it (the best), so found ammo stays usable
+        for (size_t n : weapons)
+        {
+            const uint32_t caliber = items[n].caliber;
+            if (!caliber)
+                continue;
+            bool covered = false;
+            for (size_t m : weapons)
+                if (items[m].caliber == caliber && plan.why[m])
+                    covered = true;
+            if (!covered)
+                for (size_t m : weapons)  // best first
+                    if (items[m].caliber == caliber)
+                    {
+                        plan.why[m] = "the best for its ammo";
+                        break;
+                    }
+        }
+
+        // Armor: per slot (body, head) the best by score are kept; power armor without training ranks last
+        for (ArmorGroup group : {ArmorGroup::kBody, ArmorGroup::kHead})
+        {
+            std::vector<size_t> pieces;
+            for (size_t n = 0; n < items.size(); ++n)
+                if (items[n].category == SellCategory::kArmor && items[n].playable && GroupOf(items[n].armor.slots) == group)
+                    pieces.push_back(n);
+            auto score = [&](size_t n) {
+                const ArmorItem& a = items[n].armor;
+                return a.powerArmor && !rules.powerArmorTraining ? -1.0f : ArmorScore(a);
+            };
+            std::sort(pieces.begin(), pieces.end(), [&](size_t a, size_t b) {
+                if (score(a) != score(b))
+                    return score(a) > score(b);
+                return items[a].armor.weight < items[b].armor.weight;
+            });
+            KeepBest(pieces, items, rules.keepArmor, "best for its slot", plan.why);
+        }
+
+        // What is left is sold, the most valuable stacks first, as far as the merchant's caps go
+        std::vector<size_t> candidates;
+        for (size_t n = 0; n < items.size(); ++n)
+        {
+            if (plan.why[n])
+                continue;
+            if (items[n].price <= 0)
+            {
+                plan.why[n] = "the merchant pays nothing";
+                continue;
+            }
+            candidates.push_back(n);
+        }
+        auto total = [&](size_t n) { return static_cast<long long>(items[n].price) * std::max(items[n].count, 1); };
+        std::stable_sort(candidates.begin(), candidates.end(), [&](size_t a, size_t b) { return total(a) > total(b); });
+        long long left = std::max(merchantCaps, 0);
+        for (size_t n : candidates)
+        {
+            if (total(n) > left)
+            {
+                plan.why[n] = "the merchant has not enough caps";
+                ++plan.leftForCaps;
+                continue;
+            }
+            left -= total(n);
+            plan.caps += static_cast<int>(total(n));
+            plan.items += std::max(items[n].count, 1);
+            plan.sell.push_back(n);
+        }
+        return plan;
+    }
 }

@@ -642,6 +642,216 @@ namespace
         CHECK(a[0] == 0x11);
         CHECK(a[6] == 0x12);
     }
+
+    // -------- Selling --------
+
+    SellItem Gun(uint32_t form, float dps, uint32_t caliber, int value = 100, int price = 20)
+    {
+        SellItem i;
+        i.category = SellCategory::kWeapon;
+        i.form = form;
+        i.value = value;
+        i.price = price;
+        i.weapon.form = form;
+        i.weapon.type = kPistol;
+        i.weapon.skill = kGuns;
+        i.weapon.dps = dps;
+        i.caliber = caliber;
+        return i;
+    }
+
+    SellItem Suit(uint32_t form, float dt, uint32_t slots = kSlotUpperBody, int price = 30)
+    {
+        SellItem i;
+        i.category = SellCategory::kArmor;
+        i.form = form;
+        i.value = 100;
+        i.price = price;
+        i.armor.form = form;
+        i.armor.slots = slots;
+        i.armor.dt = dt;
+        return i;
+    }
+
+    SellItem Junk(uint32_t form, int value, int price, int count = 1)
+    {
+        SellItem i;
+        i.form = form;
+        i.value = value;
+        i.price = price;
+        i.count = count;
+        return i;
+    }
+
+    bool Sold(const SellPlan& p, const std::vector<SellItem>& items, uint32_t form)
+    {
+        for (size_t n : p.sell)
+            if (items[n].form == form)
+                return true;
+        return false;
+    }
+
+    void SellWeaponsKeepTwoPerKind()
+    {
+        std::vector<SellItem> items = {Gun(1, 10, 0xA), Gun(2, 30, 0xA), Gun(3, 20, 0xA), Gun(4, 5, 0xA)};
+        SellPlan p = ChooseSales(items, {}, 10000);
+        CHECK(!Sold(p, items, 2) && !Sold(p, items, 3));
+        CHECK(Sold(p, items, 1) && Sold(p, items, 4));
+        CHECK(p.items == 2 && p.caps == 40);
+        // Another kind is ranked on its own: a scoped one stays even if weaker
+        items.push_back(Gun(5, 1, 0xA));
+        items.back().weapon.scoped = true;
+        p = ChooseSales(items, {}, 10000);
+        CHECK(!Sold(p, items, 5));
+        // keepWeapons 1
+        SellRules one;
+        one.keepWeapons = 1;
+        p = ChooseSales(items, one, 10000);
+        CHECK(Sold(p, items, 3) && !Sold(p, items, 2));
+    }
+
+    void SellWeaponsKeptOnesCount()
+    {
+        // The equipped weapon is the best: only one more of the kind is kept
+        std::vector<SellItem> items = {Gun(1, 50, 0xA), Gun(2, 30, 0xA), Gun(3, 20, 0xA)};
+        items[0].equipped = true;
+        SellPlan p = ChooseSales(items, {}, 10000);
+        CHECK(!Sold(p, items, 1) && !Sold(p, items, 2) && Sold(p, items, 3));
+        CHECK(p.why[0] && std::string(p.why[0]) == "equipped");
+        // A weak equipped weapon is kept besides the two best
+        items[0].weapon.dps = 1;
+        p = ChooseSales(items, {}, 10000);
+        CHECK(!Sold(p, items, 1) && !Sold(p, items, 2) && !Sold(p, items, 3));
+        // A stack of two is two of the kind
+        std::vector<SellItem> stack = {Gun(1, 50, 0xA), Gun(2, 30, 0xA)};
+        stack[0].count = 2;
+        p = ChooseSales(stack, {}, 10000);
+        CHECK(!Sold(p, stack, 1) && Sold(p, stack, 2));
+    }
+
+    void SellWeaponsKeepOnePerCaliber()
+    {
+        // Three pistols of the same kind; the weakest fires another ammo: it stays for that ammo
+        std::vector<SellItem> items = {Gun(1, 30, 0xA), Gun(2, 20, 0xA), Gun(3, 10, 0xB), Gun(4, 5, 0xB),
+            Gun(5, 4, 0xA)};
+        SellPlan p = ChooseSales(items, {}, 10000);
+        CHECK(!Sold(p, items, 3));
+        CHECK(p.why[2] && std::string(p.why[2]) == "the best for its ammo");
+        CHECK(Sold(p, items, 4) && Sold(p, items, 5));
+        // Covered already by a kept weapon of another kind: nothing extra
+        items.push_back(Gun(6, 2, 0xB));
+        items.back().weapon.type = kRifle;
+        p = ChooseSales(items, {}, 10000);
+        CHECK(!Sold(p, items, 6) && Sold(p, items, 3));
+        // Weapons without ammo (melee) never need a caliber
+        std::vector<SellItem> melee = {Gun(1, 30, 0), Gun(2, 20, 0), Gun(3, 10, 0)};
+        for (SellItem& m : melee)
+            m.weapon.type = kMeleeOneHand;
+        p = ChooseSales(melee, {}, 10000);
+        CHECK(Sold(p, melee, 3) && p.sell.size() == 1);
+    }
+
+    void SellNeverSold()
+    {
+        std::vector<SellItem> items;
+        for (uint32_t f = 1; f <= 9; ++f)
+            items.push_back(Gun(f, 1, 0xA));
+        items.push_back(Gun(20, 100, 0xA));
+        items.push_back(Gun(21, 90, 0xA));  // the two best
+        items[0].quest = true;
+        items[1].playable = false;
+        items[2].hotkey = true;
+        items[3].listed = true;
+        items[4].value = 1000;
+        items[5].weapon.type = kGrenade;
+        items[6].price = 0;
+        SellPlan p = ChooseSales(items, {}, 10000);
+        for (uint32_t f = 1; f <= 7; ++f)
+            CHECK(!Sold(p, items, f));
+        CHECK(Sold(p, items, 8) && Sold(p, items, 9));
+        CHECK(std::string(p.why[0]) == "quest item" && std::string(p.why[1]) == "not playable" &&
+            std::string(p.why[2]) == "on the quick wheel" && std::string(p.why[3]) == "rare (listed)" &&
+            std::string(p.why[4]) == "rare (value)" && std::string(p.why[5]) == "thrown weapon" &&
+            std::string(p.why[6]) == "the merchant pays nothing");
+        SellRules cheap;
+        cheap.rareValue = 50;
+        p = ChooseSales(items, cheap, 10000);
+        CHECK(p.sell.empty());
+    }
+
+    void SellArmorKeepTwoPerSlot()
+    {
+        std::vector<SellItem> items = {Suit(1, 10), Suit(2, 15), Suit(3, 5), Suit(4, 3, kSlotHead), Suit(5, 2, kSlotHead),
+            Suit(6, 1, kSlotHead | kSlotHair), Suit(7, 20, 1u << 4)};
+        SellPlan p = ChooseSales(items, {}, 10000);
+        CHECK(Sold(p, items, 3) && !Sold(p, items, 1) && !Sold(p, items, 2));
+        CHECK(Sold(p, items, 6) && !Sold(p, items, 4) && !Sold(p, items, 5));
+        CHECK(!Sold(p, items, 7));  // no body or head slot
+        // Faction gear, clothing with an effect, the worn piece
+        std::vector<SellItem> special = {Suit(1, 10), Suit(2, 15), Suit(3, 1), Suit(4, 2), Suit(5, 3), Suit(6, 6)};
+        special[2].armor.factionGear = true;
+        special[3].armor.enchanted = true;   // clothing with an effect (DT below 5)
+        special[5].armor.enchanted = true;   // armor with an effect: compared like any
+        special[4].equipped = true;
+        p = ChooseSales(special, {}, 10000);
+        CHECK(!Sold(p, special, 3) && !Sold(p, special, 4) && !Sold(p, special, 5));
+        CHECK(Sold(p, special, 6) && !Sold(p, special, 1) && !Sold(p, special, 2));
+        // Power armor without training ranks last
+        std::vector<SellItem> pa = {Suit(1, 30), Suit(2, 10), Suit(3, 8)};
+        pa[0].armor.powerArmor = true;
+        p = ChooseSales(pa, {}, 10000);
+        CHECK(Sold(p, pa, 1) && !Sold(p, pa, 2) && !Sold(p, pa, 3));
+        SellRules trained;
+        trained.powerArmorTraining = true;
+        p = ChooseSales(pa, trained, 10000);
+        CHECK(!Sold(p, pa, 1) && Sold(p, pa, 3));
+    }
+
+    void SellMisc()
+    {
+        std::vector<SellItem> items = {Junk(1, 40, 20), Junk(2, 2, 1, 5), Junk(3, 0, 0), Junk(4, 10, 5)};
+        items[3].craftingPart = true;
+        SellPlan p = ChooseSales(items, {}, 10000);
+        CHECK(Sold(p, items, 1) && Sold(p, items, 2) && !Sold(p, items, 3) && !Sold(p, items, 4));
+        CHECK(p.items == 6 && p.caps == 25);
+        CHECK(std::string(p.why[2]) == "no value" && std::string(p.why[3]) == "crafting part");
+    }
+
+    void SellMerchantCaps()
+    {
+        std::vector<SellItem> items = {Junk(1, 200, 100), Junk(2, 100, 60), Junk(3, 80, 30), Junk(4, 20, 8, 3)};
+        SellPlan p = ChooseSales(items, {}, 100);
+        // Most valuable first (100), then nothing else fits
+        CHECK(p.caps == 100 && p.sell.size() == 1 && Sold(p, items, 1));
+        p = ChooseSales(items, {}, 95);
+        // 100 does not fit: 60 + 30, then the stack of 3 (24) no longer fits
+        CHECK(p.caps == 90 && Sold(p, items, 2) && Sold(p, items, 3) && !Sold(p, items, 4) && p.leftForCaps == 2);
+        CHECK(std::string(p.why[0]) == "the merchant has not enough caps");
+        p = ChooseSales(items, {}, 0);
+        CHECK(p.sell.empty() && p.caps == 0);
+        // Order of the sale: the most valuable stack first
+        p = ChooseSales(items, {}, 10000);
+        CHECK(p.sell.size() == 4 && items[p.sell[0]].form == 1 && items[p.sell[3]].form == 4);
+    }
+
+    void SellPrices()
+    {
+        // value x condition^1.5 x the barter menu's sell factor, rounded to the nearest cap; the values are the ones
+        // the game's barter menu showed in run c124 (Barter 22: sell factor 0.549)
+        CHECK(SellPrice(100, 1.0f, 0.549f, true) == 55);
+        CHECK(SellPrice(100, 0.5f, 0.549f, true) == 19);
+        CHECK(SellPrice(100, 0.25f, 0.549f, true) == 7);
+        CHECK(SellPrice(160, 1.0f, 0.549f, true) == 88);
+        CHECK(SellPrice(160, 0.75f, 0.549f, true) == 57);
+        CHECK(SellPrice(160, 0.5f, 0.549f, true) == 31);
+        CHECK(SellPrice(160, 0.3f, 0.549f, true) == 14);
+        CHECK(SellPrice(40, 1.0f, 0.549f, false) == 22);
+        CHECK(SellPrice(2, 1.0f, 0.549f, false) == 1);
+        CHECK(SellPrice(40, 0.2f, 0.549f, false) == 22);  // no condition: health ignored
+        CHECK(SellPrice(100, 0.0f, 0.549f, true) == 0);
+        CHECK(SellPrice(0, 1.0f, 0.549f, true) == 0);
+        CHECK(SellPrice(100, 1.0f, 0.0f, true) == 0);
+    }
 }
 
 int main()
@@ -686,6 +896,14 @@ int main()
         {"HotkeysFallbacks", HotkeysFallbacks},
         {"HotkeysOnlyUsableWeapons", HotkeysOnlyUsableWeapons},
         {"HotkeysOffCellsAndOneItemPerCell", HotkeysOffCellsAndOneItemPerCell},
+        {"SellWeaponsKeepTwoPerKind", SellWeaponsKeepTwoPerKind},
+        {"SellWeaponsKeptOnesCount", SellWeaponsKeptOnesCount},
+        {"SellWeaponsKeepOnePerCaliber", SellWeaponsKeepOnePerCaliber},
+        {"SellNeverSold", SellNeverSold},
+        {"SellArmorKeepTwoPerSlot", SellArmorKeepTwoPerSlot},
+        {"SellMisc", SellMisc},
+        {"SellMerchantCaps", SellMerchantCaps},
+        {"SellPrices", SellPrices},
     };
     for (auto& [name, test] : tests)
     {
