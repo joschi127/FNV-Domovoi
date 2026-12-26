@@ -84,10 +84,19 @@ namespace domovoi
                     s.weaponBetter, s.weaponMinMagazines, s.weaponMinRounds, s.weaponHoldSeconds, s.weaponOutOfAmmo,
                     s.hotkeys);
                 m_carryCheckAt = m_frame + 1;  // the value may have changed
-                if (m_settingsLine != line)
+                std::string full = line;
+                if (s.hotkeys)
                 {
-                    m_settingsLine = line;
-                    Log("%s", line);
+                    full += "; wheel:";
+                    for (const HotkeyCell& cell : HotkeyCells())
+                        full += std::string(" ") + cell.title + "=" + HotkeyKindName(s.hotkeyLayout[cell.slot]);
+                }
+                if (!s.hotkeyUnknown.empty())
+                    full += "; [Hotkeys] unknown kind, default kept: " + s.hotkeyUnknown;
+                if (m_settingsLine != full)
+                {
+                    m_settingsLine = full;
+                    Log("%s", full.c_str());
                 }
             }
         }

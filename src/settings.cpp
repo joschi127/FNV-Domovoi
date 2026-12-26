@@ -62,8 +62,11 @@ namespace domovoi
         for (const HotkeyCell& cell : HotkeyCells())
         {
             std::string key = std::string("s") + cell.key;
-            s.hotkeyLayout[cell.slot] = HotkeyKindFromName(
-                Read(m_path, "Hotkeys", key.c_str(), HotkeyKindName(cell.kind)), cell.kind);
+            std::string value = Read(m_path, "Hotkeys", key.c_str(), HotkeyKindName(cell.kind));
+            s.hotkeyLayout[cell.slot] = HotkeyKindFromName(value, cell.kind);
+            if (HotkeyKindFromName(value, HotkeyKind::kAny) == HotkeyKind::kAny &&
+                HotkeyKindFromName(value, HotkeyKind::kOff) == HotkeyKind::kOff)
+                s.hotkeyUnknown += (s.hotkeyUnknown.empty() ? "" : ", ") + key + "=" + value;
         }
         s.carryWeight = std::atoi(Read(m_path, "Character", "iCarryWeight", "0").c_str());
         s.tidyAfterLoad = Flag(m_path, "Test", "bTidyAfterLoad", s.tidyAfterLoad);
