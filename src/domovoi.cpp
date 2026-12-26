@@ -627,6 +627,12 @@ namespace domovoi
             m_wearKnown = true;
             Log("wear: the game's values %.3f %.3f %.3f %.3f %.3f %.3f, armor %.3f", m_wearOriginal[0], m_wearOriginal[1],
                 m_wearOriginal[2], m_wearOriginal[3], m_wearOriginal[4], m_wearOriginal[5], m_wearOriginal[6]);
+            std::string unused;
+            for (int i = 0; i < game::kWearSettings; ++i)
+                if (m_wearOriginal[i] < 0.0f)
+                    unused += std::string(unused.empty() ? "" : ", ") + game::kWearNames[i];
+            if (!unused.empty())
+                Log("wear: left alone (below 0, not used by the game): %s", unused.c_str());
         }
         bool ok = true;
         for (int i = 0; i < game::kWearSettings; ++i)
@@ -672,7 +678,11 @@ namespace domovoi
         // [SellingKeep]: "Master.esm:XXXXXX=Name" lines, resolved for this sale only
         std::vector<uint32_t> listed;
         std::vector<std::pair<std::string, int>> indices;
-        for (const std::string& line : ReadSection(m_ini.Path(), "SellingKeep"))
+        bool cut = false;
+        std::vector<std::string> keep = ReadSection(m_ini.Path(), "SellingKeep", &cut);
+        if (cut)
+            Log("selling: [SellingKeep] is longer than 64 KB; the lines after %zu are not read", keep.size());
+        for (const std::string& line : keep)
         {
             size_t colon = line.find(':');
             size_t equals = line.find('=');

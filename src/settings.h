@@ -53,8 +53,9 @@ namespace domovoi
         bool tidyNow = false;  // set to 1 to tidy up once; Domovoi writes it back to 0
     };
 
-    // The lines of an INI section ("key=value" each; comments and empty lines left out), read on demand
-    std::vector<std::string> ReadSection(const std::string& path, const char* section);
+    // The lines of an INI section ("key=value" each; comments and empty lines left out), read on demand; <cut>: the
+    // section did not fit the 64 KB buffer
+    std::vector<std::string> ReadSection(const std::string& path, const char* section, bool* cut = nullptr);
 
     class SettingsFile
     {

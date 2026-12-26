@@ -31,12 +31,15 @@ namespace domovoi
         }
     }
 
-    std::vector<std::string> ReadSection(const std::string& path, const char* section)
+    std::vector<std::string> ReadSection(const std::string& path, const char* section, bool* cut)
     {
         std::vector<std::string> lines;
         // A temporary buffer, gone when the call returns (the list has some hundred short lines)
         std::vector<char> buffer(64 * 1024);
         DWORD size = GetPrivateProfileSectionA(section, buffer.data(), static_cast<DWORD>(buffer.size()), path.c_str());
+        // The call fills the buffer up to two bytes short when the section does not fit: the rest is lost
+        if (cut)
+            *cut = size + 2 >= buffer.size();
         for (DWORD i = 0; i < size;)
         {
             const char* line = buffer.data() + i;
