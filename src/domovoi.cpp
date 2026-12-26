@@ -644,8 +644,13 @@ namespace domovoi
             Log("selling: the inventory can't be read");
             return false;
         }
+        // Items on the quick wheel are never sold: without the wheel nothing is offered
         Hotkeys hotkeys{};
-        game::ReadHotkeys(hotkeys);
+        if (!game::ReadHotkeys(hotkeys))
+        {
+            Log("selling: the quick wheel can't be read; nothing offered");
+            return false;
+        }
         // [SellingKeep]: "Master.esm:XXXXXX=Name" lines, resolved for this sale only
         std::vector<uint32_t> listed;
         std::vector<std::pair<std::string, int>> indices;
