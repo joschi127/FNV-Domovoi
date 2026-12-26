@@ -444,10 +444,12 @@ namespace domovoi
 
         bool UsableOnWheel(const WeaponItem& w)
         {
-            if (!w.playable || w.health <= 0.0f)
+            if (!w.playable)
                 return false;
             if (w.type == kGrenade)
-                return w.count > 0;
+                return w.count > 0;  // no condition check: a used-up stack is gone, not broken
+            if (w.health <= 0.0f)
+                return false;
             return !Throwable(w.type) && w.dps > 0.0f && w.rounds != 0;
         }
 

@@ -612,6 +612,10 @@ namespace
         CHECK(h[0] == 0x14);
         for (int s = 0; s < kHotkeySlots; ++s)
             CHECK(h[s] != 0x10 && h[s] != 0x11 && h[s] != 0x12);
+        // Grenades need no condition (a stack may read 0), only a count
+        WeaponItem g = Grenade(0x60, 100, 2);
+        g.health = 0;
+        CHECK(ChooseHotkeys({g}, {}, DefaultHotkeyLayout(), Hotkeys{})[7] == 0x60);
     }
 
     void HotkeysOffCellsAndOneItemPerCell()
