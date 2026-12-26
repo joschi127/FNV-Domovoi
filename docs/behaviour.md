@@ -85,6 +85,53 @@ pistol, rifle, shotgun, melee weapon and so on stays.
   It tries once per empty weapon, until that weapon has ammo again: if you take the empty weapon back, it stays in
   your hand. Not while a menu is open (Pip-Boy, VATS, dialogue).
 
+## Quick wheel (hotkeys, optional)
+
+Off by default (`[Hotkeys] bEnabled=0`). Made for FNVVR's quick wheel, which shows the game's 8 hotkey slots; on a flat
+screen they are the D-pad hotkeys of the game.
+
+- **When**: at the same calm moments as armor (after a container, a trader or sleeping/waiting closes; the `[Equip]
+  bAfter...` keys), once at the first calm moment after a save is loaded, and on request (`[Test] bTidyNow=1`). Never
+  in combat, with a menu open or in dialogue.
+- **Cells** (game slot, 0-based as the game stores it; xNVSE's hotkey commands take slot + 1), default kinds:
+
+  | Cell | Slot | Default (`[Hotkeys]` key) |
+  |---|---|---|
+  | up | 1 | the game's ammo swap, never touched |
+  | up-left | 0 | best pistol (`sUpLeft=pistol`) |
+  | left | 3 | best rifle without scope (`sLeft=rifle`) |
+  | down-left | 5 | best sniper rifle (`sDownLeft=sniper`) |
+  | down | 6 | stimpak (`sDown=stimpak`) |
+  | down-right | 7 | best grenade (`sDownRight=grenade`) |
+  | right | 4 | best grenade launcher (`sRight=launcher`) |
+  | up-right | 2 | best shotgun (`sUpRight=shotgun`) |
+
+- **Kinds** (from the game's weapon type, skill, projectiles and scope, as the weapon module reads them):
+  - `pistol`: pistol or energy pistol with one projectile (Guns or Energy Weapons; a scoped revolver counts too);
+  - `rifle`: rifle, automatic rifle or energy rifle without scope, one projectile, Guns or Energy Weapons;
+  - `sniper`: the same with a scope (built in or an installed scope mod);
+  - `shotgun`: a Guns or Energy Weapons pistol or rifle with more than one projectile;
+  - `launcher`: Explosives weapons that are not thrown (grenade rifle, grenade launcher, grenade machinegun). Missile
+    launchers and the Fat Man (the game's launcher type) only when there is no grenade launcher: a mini nuke at close
+    range is rarely what a quick pick should give;
+  - `grenade`: thrown grenades you carry (not mines, not throwing knives or spears), by the damage of their explosion
+    (JIP `GetProjectileExplosion`, `GetExplosionTraitNumeric` 1); the game's damage per second leaves the explosion out;
+  - `stimpak`: Stimpak, else Super Stimpak, else Healing Powder, else the Legion's healing powder (other aid such as
+    Doctor's Bag or food is not healing enough to be worth the cell);
+  - `any`: the best weapon not on the wheel yet; `off`: Domovoi leaves the cell and its item alone.
+- **Best**: the weapon module's damage per second; only weapons that do damage, are not broken, are playable and have
+  ammo (or need none).
+- **Nothing of the kind**: the cell gets the best weapon with ammo that is not on the wheel yet ("any" cells first,
+  then clockwise from up-right). Grenades, missile launchers and the Fat Man are never stand-ins. If nothing is left
+  the cell is cleared.
+- An item is on one cell at most (the game keeps one hotkey per item). The item on the ammo swap slot and on `off`
+  cells is never taken for another cell (that would clear its slot).
+- Each run overwrites the 7 cells (only the slots whose item differs are changed; also items you put there
+  yourself). The hotkey goes on the item, not on one copy of it: with several copies of a weapon (other mods or
+  condition) the game picks which one it equips.
+- Log line per change ("quick wheel (after a container): left (slot 3, rifle) 00000000 -> 000E3778"), one message:
+  "Domovoi: quick wheel: left Hunting Rifle, down Stimpak" or, for more than three cells, "quick wheel: 7 cells updated".
+
 ## Not (yet)
 
 - Traits, tag skills at the start and implants are left to the player.
