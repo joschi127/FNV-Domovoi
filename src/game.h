@@ -88,6 +88,40 @@ namespace domovoi::game
     // The hotkey script functions compiled
     bool HotkeysReady();
 
+    // -------- Selling --------
+    // The open barter menu's merchant, the container its goods and caps are in (the merchant itself if it has none),
+    // the caps in it, and the barter menu's sell factor (the share of an item's worth the merchant pays)
+    struct Merchant
+    {
+        uint32_t ref = 0;
+        uint32_t container = 0;
+        int caps = 0;
+        int gold = 0;              // the caps the barter menu shows for the merchant (JIP GetBarterGoldAlt)
+        float sellFactor = 0;
+    };
+    // The barter menu is open (also below a message box)
+    bool BarterOpen();
+    bool ReadMerchant(Merchant& merchant);
+    // The weapons, armor and misc items the player carries, one entry per stack, with everything but price, hotkey and
+    // listed filled in; also whether the player has Power Armor Training
+    bool ReadSellItems(std::vector<SellItem>& items, bool& powerArmorTraining);
+    // Moves the stack of <item> (same mods, condition nearest, not equipped) from the player to <container>; the items
+    // moved (0: none, -1: the call failed)
+    int MoveStack(const SellItem& item, uint32_t container);
+    // Moves up to <caps> caps from <container> to the player; the caps moved
+    int TakeCaps(uint32_t container, int caps);
+    // Lets the open barter menu show the inventories again (JIP RefreshItemsList)
+    void RefreshBarter();
+    // The load order index of a master or plugin ("FalloutNV.esm" -> 0); -1 if it is not loaded
+    int ModIndex(const std::string& file);
+    // A form ID of the load order is a form the game knows
+    bool FormExists(uint32_t form);
+    // The game's message box with two buttons (no ESP needed). Ask shows it; Answer gives -1 while it waits, else the
+    // button pressed (0 the first). Forget drops a question whose box went away unanswered.
+    bool Ask(const std::string& text, const char* first, const char* second);
+    int Answer();
+    void Forget();
+
     // A form's name as the game shows it ("Leather Armor"); "?" if unknown
     std::string Name(uint32_t form);
 

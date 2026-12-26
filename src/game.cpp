@@ -8,6 +8,7 @@
 
 #include "nvse/PluginAPI.h"
 #include "nvse/GameAPI.h"
+#include "nvse/GameData.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/NiTypes.h"
@@ -21,6 +22,9 @@
 extern const _FormHeap_Allocate FormHeap_Allocate = reinterpret_cast<_FormHeap_Allocate>(0x00401000);
 extern const _FormHeap_Free FormHeap_Free = reinterpret_cast<_FormHeap_Free>(0x00401030);
 extern const _QueueUIMessage QueueUIMessage = reinterpret_cast<_QueueUIMessage>(0x007052F0);
+// The game's message box and the button it stores when one is clicked (GameAPI.cpp's addresses)
+extern const _ShowMessageBox ShowMessageBox = reinterpret_cast<_ShowMessageBox>(0x00703E80);
+extern const _ShowMessageBox_button ShowMessageBox_button = reinterpret_cast<_ShowMessageBox_button>(0x0118C684);
 
 namespace domovoi::game
 {
@@ -30,6 +34,10 @@ namespace domovoi::game
 
         constexpr uintptr_t kPlayerSingleton = 0x011DEA3C;  // PlayerCharacter**
         constexpr uintptr_t kFormMap = 0x011C54C0;          // NiTPointerMap<TESForm>* by form ID
+        constexpr uintptr_t kDataHandler = 0x011C3F2C;      // DataHandler* (GameData.cpp)
+        constexpr uint32_t kCaps = 0x0000000F;              // Caps001
+
+        constexpr uintptr_t kShowMessageBoxCallback = 0x005B4A70;  // xNVSE's ShowMessageBox_Callback
 
         NVSEScriptInterface* g_script = nullptr;
         NVSEArrayVarInterface* g_arrays = nullptr;
@@ -48,10 +56,25 @@ namespace domovoi::game
             kActiveMenu, kCalm, kLevel, kSkills, kMenuSkillPoints, kMenuPerks, kPerks, kAddPerk, kPage, kClearPoints,
             kArmor, kPowerArmorTraining, kEquip, kWorn, kName, kWeapons, kWeaponInHand, kEquipWeapon, kCarryWeight,
             kHotkeys, kSetHotkey, kClearHotkey, kItemCount, kBlast, kWearGet, kWearSet,
+            kBarterOpen, kMerchant, kSellItems, kMoveStack, kTakeCaps, kRefreshBarter,
             kAddSkillFirst,  // one per skill
             kCount = kAddSkillFirst + kSkillCount
         };
         Function g_functions[kCount];
+
+        // The open question (Ask): its text stays alive while the game shows it
+        bool g_asking = false;
+        int g_answer = -1;
+        std::string g_question;
+
+        void AnswerCallback()
+        {
+            // The game's own callback stores the clicked button first (as for MessageBoxEx)
+            reinterpret_cast<void (*)()>(kShowMessageBoxCallback)();
+            if (g_asking)
+                g_answer = *ShowMessageBox_button;
+            g_asking = false;
+        }
 
         std::string Fn(const std::string& params, const std::string& body)
         {
@@ -308,6 +331,153 @@ namespace domovoi::game
             g_functions[kWearGet] = {"WearGet", Fn("int iI", get + "endif\nSetFunctionValue fV")};
             g_functions[kWearSet] = {"WearSet", Fn("int iArg", set + "endif\nSetFunctionValue 1")};
             g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
+            // Selling. The barter menu also counts while a message box is on top of it
+            g_functions[kBarterOpen] = {"BarterOpen", Fn("", "SetFunctionValue (MenuMode 1053)")};
+            // The barter menu's merchant (JIP GetMenuTargetRef), the container of its goods (JIP GetMerchantContainer;
+            // the merchant itself if it has none), its caps, the barter menu's sell factor (JIP GetBarterPriceMult 1:
+            // fBarterSellBase + fBarterSellMult x Barter skill, with perks) and the caps the menu shows
+            g_functions[kMerchant] = {"Merchant", Fn("",
+                "array_var aOut\nref rMerchant\nref rCont\nint iCaps\n"
+                "let aOut := ar_Construct \"array\"\n"
+                "let rMerchant := GetMenuTargetRef 1053\n"
+                "if rMerchant\n"
+                " let rCont := rMerchant.GetMerchantContainer\n"
+                " if rCont == 0\n  let rCont := rMerchant\n endif\n"
+                " let iCaps := rCont.GetItemCount Caps001\n"
+                "endif\n"
+                "ar_Append aOut rMerchant\n"
+                "ar_Append aOut rCont\n"
+                "ar_Append aOut iCaps\n"
+                "ar_Append aOut (GetBarterPriceMult 1)\n"
+                "ar_Append aOut (GetBarterGoldAlt)\n"
+                "SetFunctionValue aOut")};
+            // Per weapon, armor or misc stack in the inventory (14 fields): form, object type, count, base value,
+            // condition 0..1, weapon mods, flags (1 worn, 4 quest, 8 playable, 16 object effect, 32 faction gear,
+            // 64 power armor, 128 crafting part), then weapons: type, skill, projectiles, scoped, damage per second,
+            // caliber (the first ammo of its ammo list), weight; armor: slots, DT, DR, 0, 0, 0, weight
+            g_functions[kSellItems] = {"SellItems", Fn("",
+                "array_var aOut\narray_var aR\n"
+                "ref rItem\nref rBase\nref rAmmo\nref rEffect\nint iZero\nint iType\nint iFlags\nint iMods\nint iScoped\nint iI\n"
+                "float fHealth\nfloat fDps\nfloat fDamage\nfloat fPlain\n"
+                "let aOut := ar_Construct \"array\"\n"
+                "foreach rItem <- player\n"
+                " let rBase := rItem.GetBaseObject\n"
+                " let iType := GetObjectType rBase\n"
+                " if iType == 40 || iType == 24 || iType == 31\n"
+                "  let iFlags := 0\n"
+                "  let iMods := 0\n"
+                "  let fHealth := 1\n"
+                "  if rItem.IsEquipped\n   let iFlags += 1\n  endif\n"
+                "  if IsQuestItem rBase\n   let iFlags += 4\n  endif\n"
+                "  if iType == 31\n"
+                "   let iFlags += 8\n"
+                // JIP: the recipes that take the item (crafting parts are kept)
+                "   let aR := GetFormRecipes rBase\n"
+                "   let iI := ar_Size aR\n"
+                "   if iI > 0\n    let iFlags += 128\n   endif\n"
+                "  else\n"
+                "   if IsPlayable rBase\n    let iFlags += 8\n   endif\n"
+                "   let fHealth := rItem.GetItemRefCurrentHealth 1\n"
+                "  endif\n"
+                "  ar_Append aOut rBase\n"
+                "  ar_Append aOut iType\n"
+                "  ar_Append aOut (rItem.GetRefCount)\n"
+                "  ar_Append aOut (GetValue rBase)\n"
+                "  ar_Append aOut fHealth\n"
+                "  if iType == 40\n"
+                "   let iMods := rItem.GetWeaponRefModFlags\n"
+                // Scope as in Weapons: built in (flag, no scope mod slot) or an installed scope mod
+                "   let iScoped := GetWeaponHasScope rBase\n"
+                "   let iI := 1\n"
+                "   while iI <= 3\n"
+                "    if (GetWeaponItemModEffect iI rBase) == 14\n"
+                "     let iScoped := 0\n"
+                "     if LogicalAnd iMods (LeftShift 1 (iI - 1))\n      let iScoped := 1\n     endif\n"
+                "    endif\n"
+                "    let iI += 1\n"
+                "   loop\n"
+                "   let fDps := GetCalculatedWeaponDPS rBase\n"
+                "   let fPlain := GetCalculatedWeaponDamage rBase\n"
+                "   let fDamage := rItem.GetCalculatedWeaponDamage\n"
+                "   if fPlain > 0\n    let fDps := fDps * fDamage / fPlain\n   endif\n"
+                "   let rAmmo := GetWeaponAmmo rBase\n"
+                "   if rAmmo\n    if GetObjectType rAmmo == 85\n     let iI := 0\n     let rAmmo := ListGetNthForm rAmmo iI\n    endif\n   endif\n"
+                "   ar_Append aOut iMods\n"
+                "   ar_Append aOut iFlags\n"
+                "   ar_Append aOut (GetWeaponType rBase)\n"
+                "   ar_Append aOut (GetWeaponSkill rBase)\n"
+                "   ar_Append aOut (GetWeaponNumProjectiles rBase)\n"
+                "   ar_Append aOut iScoped\n"
+                "   ar_Append aOut fDps\n"
+                "   ar_Append aOut rAmmo\n"
+                "  elseif iType == 24\n"
+                "   if IsPowerArmor rBase\n    let iFlags += 64\n   endif\n"
+                "   let rEffect := GetEnchantment rBase\n"
+                "   if rEffect\n    let iFlags += 16\n   endif\n"
+                "   if ListGetFormIndex FactionGearNVNCR rBase >= 0 || ListGetFormIndex FactionGearNVCaesar rBase >= 0"
+                " || ListGetFormIndex FactionGearNVGreatKhans rBase >= 0 || ListGetFormIndex FactionGearNVPowder rBase >= 0"
+                " || ListGetFormIndex FactionGearNVBrotherhood rBase >= 0\n    let iFlags += 32\n   endif\n"
+                "   ar_Append aOut iZero\n"
+                "   ar_Append aOut iFlags\n"
+                "   ar_Append aOut (GetEquipmentSlotsMask rBase)\n"
+                "   ar_Append aOut (GetArmorDT rBase)\n"
+                "   ar_Append aOut ((GetArmorAR rBase) / 100)\n"
+                "   ar_Append aOut iZero\n   ar_Append aOut iZero\n   ar_Append aOut iZero\n"
+                "  else\n"
+                "   ar_Append aOut iZero\n"
+                "   ar_Append aOut iFlags\n"
+                "   ar_Append aOut iZero\n   ar_Append aOut iZero\n   ar_Append aOut iZero\n"
+                "   ar_Append aOut iZero\n   ar_Append aOut iZero\n   ar_Append aOut iZero\n"
+                "  endif\n"
+                "  ar_Append aOut (GetWeight rBase)\n"
+                " endif\n"
+                "loop\n"
+                "SetFunctionValue aOut")};
+            // Moves the stack of rBase with these mods (weapons) whose condition is nearest fHealth and that is not
+            // worn to rCont (xNVSE RemoveMeIR keeps the stack's condition and mods): the items moved. The inventory
+            // reference is gone once moved, so the second loop stops right there.
+            g_functions[kMoveStack] = {"MoveStack", Fn("ref rBase, float fHealth, int iMods, ref rCont",
+                "ref rItem\nfloat fNow\nfloat fBest\nint iBefore\nint iFits\n"
+                "let fBest := 10\n"
+                "foreach rItem <- player\n"
+                " if rItem.GetBaseObject == rBase\n"
+                "  let iFits := 0\n"
+                "  if rItem.IsEquipped == 0\n   let iFits := 1\n  endif\n"
+                "  if iFits && GetObjectType rBase == 40\n"
+                "   if rItem.GetWeaponRefModFlags != iMods\n    let iFits := 0\n   endif\n"
+                "  endif\n"
+                "  if iFits\n"
+                "   let fNow := rItem.GetItemRefCurrentHealth 1\n"
+                "   if abs (fNow - fHealth) < fBest\n    let fBest := abs (fNow - fHealth)\n   endif\n"
+                "  endif\n"
+                " endif\n"
+                "loop\n"
+                "let iBefore := player.GetItemCount rBase\n"
+                "foreach rItem <- player\n"
+                " if rItem.GetBaseObject == rBase\n"
+                "  let iFits := 0\n"
+                "  if rItem.IsEquipped == 0\n   let iFits := 1\n  endif\n"
+                "  if iFits && GetObjectType rBase == 40\n"
+                "   if rItem.GetWeaponRefModFlags != iMods\n    let iFits := 0\n   endif\n"
+                "  endif\n"
+                "  if iFits\n"
+                "   let fNow := rItem.GetItemRefCurrentHealth 1\n"
+                "   if abs (fNow - fHealth) <= fBest + 0.001\n"
+                "    rItem.RemoveMeIR rCont\n"
+                "    break\n"
+                "   endif\n"
+                "  endif\n"
+                " endif\n"
+                "loop\n"
+                "SetFunctionValue (iBefore - (player.GetItemCount rBase))")};
+            g_functions[kTakeCaps] = {"TakeCaps", Fn("ref rCont, int iCaps",
+                "int iHave\n"
+                "let iHave := rCont.GetItemCount Caps001\n"
+                "if iCaps > iHave\n let iCaps := iHave\nendif\n"
+                "if iCaps > 0\n rCont.RemoveItem Caps001 iCaps 1\n player.AddItem Caps001 iCaps 1\nendif\n"
+                "SetFunctionValue iCaps")};
+            g_functions[kRefreshBarter] = {"RefreshBarter", Fn("", "RefreshItemsList\nSetFunctionValue 1")};
+
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that
             // part (base now minus base with it at 0) and set it to that plus <iAdd>, all in the same frame
@@ -716,6 +886,183 @@ namespace domovoi::game
             if (!g_functions[id].script)
                 return false;
         return true;
+    }
+
+    bool BarterOpen()
+    {
+        return Number(kBarterOpen, 0) != 0;
+    }
+
+    bool ReadMerchant(Merchant& merchant)
+    {
+        merchant = {};
+        Element result;
+        if (!Call(kMerchant, result))
+            return false;
+        std::vector<Element> values = Elements(result);
+        if (values.size() != 5)
+            return false;
+        merchant.ref = values[0].GetFormID();
+        merchant.container = values[1].GetFormID();
+        merchant.caps = static_cast<int>(values[2].GetNumber());
+        merchant.sellFactor = static_cast<float>(values[3].GetNumber());
+        merchant.gold = static_cast<int>(values[4].GetNumber());
+        return merchant.ref && merchant.container;
+    }
+
+    bool ReadSellItems(std::vector<SellItem>& items, bool& powerArmorTraining)
+    {
+        items.clear();
+        powerArmorTraining = Number(kPowerArmorTraining, 0) != 0;
+        Element result;
+        if (!Call(kSellItems, result))
+            return false;
+        std::vector<Element> values = Elements(result);
+        constexpr size_t kFields = 14;
+        if (values.size() % kFields)
+            return false;
+        items.reserve(values.size() / kFields);
+        for (size_t i = 0; i < values.size(); i += kFields)
+        {
+            const Element* v = &values[i];
+            SellItem item;
+            item.form = v[0].GetFormID();
+            const int type = static_cast<int>(v[1].GetNumber());
+            item.count = static_cast<int>(v[2].GetNumber());
+            item.value = static_cast<int>(v[3].GetNumber());
+            item.health = static_cast<float>(v[4].GetNumber());
+            item.mods = static_cast<uint32_t>(v[5].GetNumber());
+            const int flags = static_cast<int>(v[6].GetNumber());
+            item.equipped = flags & 1;
+            item.quest = flags & 4;
+            item.playable = flags & 8;
+            item.craftingPart = flags & 128;
+            const float weight = static_cast<float>(v[13].GetNumber());
+            if (type == 40)
+            {
+                item.category = SellCategory::kWeapon;
+                WeaponItem& w = item.weapon;
+                w.form = item.form;
+                w.type = static_cast<int>(v[7].GetNumber());
+                w.skill = SkillOfActorValue(static_cast<int>(v[8].GetNumber()));
+                w.projectiles = static_cast<int>(v[9].GetNumber());
+                w.scoped = v[10].GetNumber() != 0;
+                w.dps = static_cast<float>(v[11].GetNumber());
+                w.health = item.health;
+                w.mods = item.mods;
+                w.weight = weight;
+                w.equipped = item.equipped;
+                w.quest = item.quest;
+                w.playable = item.playable;
+                item.caliber = v[12].GetFormID();
+            }
+            else if (type == 24)
+            {
+                item.category = SellCategory::kArmor;
+                ArmorItem& a = item.armor;
+                a.form = item.form;
+                a.slots = static_cast<uint32_t>(v[7].GetNumber());
+                a.dt = static_cast<float>(v[8].GetNumber());
+                a.dr = static_cast<float>(v[9].GetNumber());
+                a.health = item.health;
+                a.value = item.value;
+                a.weight = weight;
+                a.equipped = item.equipped;
+                a.quest = item.quest;
+                a.playable = item.playable;
+                a.enchanted = flags & 16;
+                a.factionGear = flags & 32;
+                a.powerArmor = flags & 64;
+            }
+            else
+                item.category = SellCategory::kMisc;
+            if (item.form && item.form != kCaps && item.count > 0)  // caps are misc items too
+                items.push_back(item);
+        }
+        return true;
+    }
+
+    int MoveStack(const SellItem& item, uint32_t container)
+    {
+        TESForm* base = LookupForm(item.form);
+        TESForm* target = LookupForm(container);
+        Script* script = g_functions[kMoveStack].script;
+        if (!base || !target || !script || !Player())
+            return -1;
+        void* bits = nullptr;
+        std::memcpy(&bits, &item.health, sizeof(float));
+        Element result;
+        if (!g_script->CallFunction(script, Player(), nullptr, &result, 4, base, bits,
+                reinterpret_cast<void*>(static_cast<uintptr_t>(item.mods)), target) ||
+            result.GetType() != Element::kType_Numeric)
+            return -1;
+        return static_cast<int>(result.GetNumber());
+    }
+
+    int TakeCaps(uint32_t container, int caps)
+    {
+        Element result;
+        TESForm* from = LookupForm(container);
+        Script* script = g_functions[kTakeCaps].script;
+        if (!from || !script || !Player() || caps <= 0 ||
+            !g_script->CallFunction(script, Player(), nullptr, &result, 2, from, reinterpret_cast<void*>(caps)))
+            return 0;
+        return static_cast<int>(result.GetNumber());
+    }
+
+    void RefreshBarter()
+    {
+        Element result;
+        Call(kRefreshBarter, result);
+    }
+
+    int ModIndex(const std::string& file)
+    {
+        // The loaded files by load order index (read only; a string argument does not reach GetModIndex in a script
+        // function, c124)
+        auto* data = *reinterpret_cast<DataHandler**>(kDataHandler);
+        if (!data)
+            return -1;
+        const UInt32 count = (std::min)(data->modList.loadedModCount, static_cast<UInt32>(0xFF));
+        for (UInt32 i = 0; i < count; ++i)
+        {
+            const ModInfo* mod = data->modList.loadedMods[i];
+            if (mod && _stricmp(mod->name, file.c_str()) == 0)
+                return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    bool FormExists(uint32_t form)
+    {
+        return LookupForm(form) != nullptr;
+    }
+
+    bool Ask(const std::string& text, const char* first, const char* second)
+    {
+        if (g_asking)
+            return false;
+        g_question = text;
+        g_answer = -1;
+        g_asking = true;
+        // The buttons, then NULL (see xNVSE's GameAPI.h); 0x17: the game's message box menu
+        if (!ShowMessageBox(g_question.c_str(), 0, 0, AnswerCallback, 0, 0x17, 0.0f, 0.0f, first, second, nullptr))
+        {
+            g_asking = false;
+            return false;
+        }
+        return true;
+    }
+
+    int Answer()
+    {
+        return g_asking ? -1 : g_answer;
+    }
+
+    void Forget()
+    {
+        g_asking = false;
+        g_answer = -1;
     }
 
     std::string Name(uint32_t form)
