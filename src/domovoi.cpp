@@ -23,6 +23,7 @@ namespace domovoi
         constexpr uint64_t kVerifyFrames = 20;
         constexpr uint64_t kAmmoCheckFrames = 10;
         constexpr uint64_t kSellOfferFrames = 15;   // the barter menu sets itself up before the question comes
+        constexpr uint64_t kSellAnswerMs = 1000;    // an answer sooner than this after the question is asked again (once)
 
         std::string Signed(int n)
         {
@@ -182,13 +183,27 @@ namespace domovoi
             OfferSales();
         else if (m_sellState == 2)
         {
+            // Buttons: 0 No (first, so a stray press of A keeps everything), 1 Yes. An answer within a second of the
+            // box appearing was likely meant for something else: the box comes back once.
             int answer = game::Answer();
-            if (answer == 0)
+            if (answer >= 0 && !m_sellAskedAgain && GetTickCount64() < m_sellAskedAt + kSellAnswerMs)
+            {
+                m_sellAskedAgain = true;
+                Log("selling: answer %d came too soon; asking again", answer);
+                if (game::Ask(m_sellText, "No", "Yes"))
+                    m_sellAskedAt = GetTickCount64();
+                else
+                {
+                    m_sellState = 3;
+                    Log("selling: the game did not show the question again");
+                }
+            }
+            else if (answer == 1)
             {
                 m_sellState = 3;
                 Sell();
             }
-            else if (answer > 0)
+            else if (answer >= 0)
             {
                 m_sellState = 3;
                 Log("selling: declined");
@@ -706,11 +721,14 @@ namespace domovoi
         }
         std::string text = "Sell what you don't need? (" + std::to_string(plan.items) + (plan.items == 1 ? " item, " : " items, ") +
             std::to_string(plan.caps) + " caps)";
-        if (!game::Ask(text, "Yes", "No"))
+        if (!game::Ask(text, "No", "Yes"))
         {
             Log("selling: the game did not show the question");
             return;
         }
+        m_sellText = text;
+        m_sellAskedAt = GetTickCount64();
+        m_sellAskedAgain = false;
         Log("selling: asked \"%s\"", text.c_str());
         m_sellState = 2;
     }

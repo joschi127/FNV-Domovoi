@@ -75,5 +75,8 @@ namespace domovoi
         // Selling, per barter menu: 0 none open, 1 open (offer at m_sellAt), 2 the question is up, 3 done
         int m_sellState = 0;
         uint64_t m_sellAt = 0;
+        std::string m_sellText;           // the question, for asking it again
+        uint64_t m_sellAskedAt = 0;       // when the question appeared (GetTickCount64)
+        bool m_sellAskedAgain = false;    // an answer came too soon once already
     };
 }

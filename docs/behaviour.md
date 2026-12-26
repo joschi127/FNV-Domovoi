@@ -138,8 +138,10 @@ Off by default (`[Selling] bEnabled=0`).
 
 - **When**: about 15 frames after the barter menu (menu 1053) opens, once per opening. If there is nothing to sell
   Domovoi stays quiet (log line only). Otherwise the game's own message box (no ESP) asks
-  "Sell what you don't need? (N items, X caps)" with Yes and No. The answer is read in a later frame; if the box goes
-  away without an answer (menus closed), nothing happens. Opening the barter menu again asks again.
+  "Sell what you don't need? (N items, X caps)" with the buttons No (first, so a stray press of A keeps everything)
+  and Yes. The answer is read in a later frame; an answer within one second of the box appearing brings the question
+  back once (it was likely meant for something else). If the box goes away without an answer (menus closed), nothing
+  happens. Opening the barter menu again asks again.
 - **Yes**: everything is read again (merchant, inventory, hotkeys, keep list), then each stack picked is moved from the
   player to the merchant's goods container (JIP `GetMenuTargetRef 1053` and `GetMerchantContainer`; the merchant itself
   if it has none) with xNVSE's `RemoveMeIR`, which keeps the stack's condition and weapon mods. The caps are moved
