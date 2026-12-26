@@ -344,4 +344,199 @@ namespace domovoi
         c.otherKind = true;
         return c;
     }
+    // -------- Quick wheel --------
+
+    const std::vector<HotkeyCell>& HotkeyCells()
+    {
+        // Layout chosen by the maintainer (26.12.): pistol at the top left, rifles down the left, healing at the
+        // bottom, throwing and launching on the right, the shotgun at the top right
+        static const std::vector<HotkeyCell> cells = {
+            {"UpRight", "up-right", 2, HotkeyKind::kShotgun},
+            {"Right", "right", 4, HotkeyKind::kLauncher},
+            {"DownRight", "down-right", 7, HotkeyKind::kGrenade},
+            {"Down", "down", 6, HotkeyKind::kHealing},
+            {"DownLeft", "down-left", 5, HotkeyKind::kSniper},
+            {"Left", "left", 3, HotkeyKind::kRifle},
+            {"UpLeft", "up-left", 0, HotkeyKind::kPistol},
+        };
+        return cells;
+    }
+
+    namespace
+    {
+        struct KindName
+        {
+            HotkeyKind kind;
+            const char* name;
+        };
+        const KindName kKindNames[] = {{HotkeyKind::kOff, "off"}, {HotkeyKind::kPistol, "pistol"},
+            {HotkeyKind::kRifle, "rifle"}, {HotkeyKind::kSniper, "sniper"}, {HotkeyKind::kShotgun, "shotgun"},
+            {HotkeyKind::kLauncher, "launcher"}, {HotkeyKind::kGrenade, "grenade"}, {HotkeyKind::kHealing, "stimpak"},
+            {HotkeyKind::kAny, "any"}};
+    }
+
+    HotkeyKind HotkeyKindFromName(const std::string& name, HotkeyKind fallback)
+    {
+        std::string n;
+        for (char c : name)
+            if (!std::isspace(static_cast<unsigned char>(c)))
+                n += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (n == "healing")
+            return HotkeyKind::kHealing;
+        for (const KindName& k : kKindNames)
+            if (n == k.name)
+                return k.kind;
+        return fallback;
+    }
+
+    const char* HotkeyKindName(HotkeyKind kind)
+    {
+        for (const KindName& k : kKindNames)
+            if (k.kind == kind)
+                return k.name;
+        return "?";
+    }
+
+    HotkeyLayout DefaultHotkeyLayout()
+    {
+        HotkeyLayout layout;
+        layout.fill(HotkeyKind::kOff);
+        for (const HotkeyCell& c : HotkeyCells())
+            layout[c.slot] = c.kind;
+        return layout;
+    }
+
+    HotkeyKind HotkeyKindOf(const WeaponItem& w)
+    {
+        if (w.type == kGrenade)
+            return HotkeyKind::kGrenade;
+        if (Throwable(w.type))
+            return HotkeyKind::kOff;  // mines, thrown knives and spears
+        if (w.skill == kExplosives)
+            return HotkeyKind::kLauncher;
+        const bool gun = w.skill == kGuns || w.skill == kEnergyWeapons;
+        const bool pistol = w.type == kPistol || w.type == kPistolEnergy;
+        const bool rifle = w.type == kRifle || w.type == kRifleAutomatic || w.type == kRifleEnergy;
+        if (!gun || !(pistol || rifle))
+            return HotkeyKind::kAny;
+        if (w.projectiles > 1)
+            return HotkeyKind::kShotgun;
+        if (pistol)
+            return HotkeyKind::kPistol;
+        return w.scoped ? HotkeyKind::kSniper : HotkeyKind::kRifle;
+    }
+
+    const std::vector<uint32_t>& HealingAid()
+    {
+        // Stimpak, NVSuperStimpak, NVHealingPowder, NVHealingPowderLegate
+        static const std::vector<uint32_t> aid = {0x015169, 0x0CCEF2, 0x136A1D, 0x14C11C};
+        return aid;
+    }
+
+    namespace
+    {
+        // Missile launchers and the Fat Man (the game's launcher type) only when no grenade launcher is there, and
+        // never as a stand-in for another cell
+        bool HeavyOrdnance(const WeaponItem& w)
+        {
+            return w.type == kLauncher;
+        }
+
+        bool UsableOnWheel(const WeaponItem& w)
+        {
+            if (!w.playable || w.health <= 0.0f)
+                return false;
+            if (w.type == kGrenade)
+                return w.count > 0;
+            return !Throwable(w.type) && w.dps > 0.0f && w.rounds != 0;
+        }
+
+        float WheelScore(const WeaponItem& w)
+        {
+            // The game's damage per second leaves the explosion of a grenade out
+            return w.type == kGrenade && w.blast > 0.0f ? w.blast : w.dps;
+        }
+
+        bool Better(const WeaponItem& a, const WeaponItem* b)
+        {
+            if (!b)
+                return true;
+            float sa = WheelScore(a), sb = WheelScore(*b);
+            return sa > sb || (sa == sb && a.weight < b->weight);
+        }
+    }
+
+    Hotkeys ChooseHotkeys(const std::vector<WeaponItem>& weapons, const std::vector<AidItem>& aid,
+        const HotkeyLayout& layout, const Hotkeys& current)
+    {
+        Hotkeys out{};
+        std::vector<uint32_t> taken;
+        auto isTaken = [&](uint32_t form) { return std::find(taken.begin(), taken.end(), form) != taken.end(); };
+        // Kept slots first: their items stay where they are
+        for (int slot = 0; slot < kHotkeySlots; ++slot)
+            if (slot == kAmmoSwapSlot || layout[slot] == HotkeyKind::kOff)
+            {
+                out[slot] = current[slot];
+                if (current[slot])
+                    taken.push_back(current[slot]);
+            }
+        auto best = [&](auto fits) -> const WeaponItem* {
+            const WeaponItem* found = nullptr;
+            for (const WeaponItem& w : weapons)
+                if (UsableOnWheel(w) && !isTaken(w.form) && fits(w) && Better(w, found))
+                    found = &w;
+            return found;
+        };
+        std::vector<int> open;
+        for (const HotkeyCell& cell : HotkeyCells())
+        {
+            const int slot = cell.slot;
+            const HotkeyKind kind = layout[slot];
+            if (slot == kAmmoSwapSlot || kind == HotkeyKind::kOff)
+                continue;
+            uint32_t form = 0;
+            if (kind == HotkeyKind::kHealing)
+            {
+                for (uint32_t want : HealingAid())
+                {
+                    for (const AidItem& a : aid)
+                        if (a.form == want && a.count > 0 && !isTaken(a.form))
+                            form = a.form;
+                    if (form)
+                        break;
+                }
+            }
+            else if (kind != HotkeyKind::kAny)
+            {
+                const WeaponItem* w = best([&](const WeaponItem& w) {
+                    return HotkeyKindOf(w) == kind && !HeavyOrdnance(w);
+                });
+                if (!w && kind == HotkeyKind::kLauncher)
+                    w = best([&](const WeaponItem& w) { return HotkeyKindOf(w) == kind; });
+                form = w ? w->form : 0;
+            }
+            if (form)
+            {
+                out[slot] = form;
+                taken.push_back(form);
+            }
+            else
+                open.push_back(slot);
+        }
+        // Cells whose kind has nothing (and "any" cells, those first): the best weapon not on the wheel yet, in cell
+        // order
+        std::stable_partition(open.begin(), open.end(), [&](int slot) { return layout[slot] == HotkeyKind::kAny; });
+        for (int slot : open)
+        {
+            const WeaponItem* w = best([&](const WeaponItem& w) {
+                return w.type != kGrenade && !HeavyOrdnance(w) && HotkeyKindOf(w) != HotkeyKind::kOff;
+            });
+            if (w)
+            {
+                out[slot] = w->form;
+                taken.push_back(w->form);
+            }
+        }
+        return out;
+    }
 }

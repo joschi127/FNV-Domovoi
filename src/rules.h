@@ -158,6 +158,8 @@ namespace domovoi
         bool equipped = false;
         bool quest = false;
         bool playable = true;
+        int count = 1;            // grenades: how many are carried (read for grenades only)
+        float blast = 0;          // grenades: damage of the explosion (0: none read)
     };
 
     // Same kind: the game's weapon type and skill (a grenade rifle is a rifle, but Explosives), and shotgun or not, and scoped or not (a sniper rifle is never swapped for a
@@ -196,4 +198,68 @@ namespace domovoi
     // <current> has no ammo left: the best weapon of the same kind that has ammo, else the best of the same skill
     // (no throwables), else none
     WeaponChange ChooseWeaponWithAmmo(const std::vector<WeaponItem>& items, const WeaponItem& current);
+
+    // -------- Quick wheel (the game's hotkeys) --------
+
+    // The game's 8 hotkey slots (0-based, as the game stores them; xNVSE's hotkey commands take slot + 1). FNVVR's
+    // quick wheel shows them as cells: up = slot 1 (the game's ammo swap, never touched), up-right 2, right 4,
+    // down-right 7, down 6, down-left 5, left 3, up-left 0.
+    constexpr int kHotkeySlots = 8;
+    constexpr int kAmmoSwapSlot = 1;
+
+    enum class HotkeyKind
+    {
+        kOff,       // Domovoi leaves the cell alone (and never takes its item for another cell)
+        kPistol,    // best pistol (ballistic or energy, one projectile, scoped or not)
+        kRifle,     // best rifle without scope (also automatic and energy rifles; not shotguns, not Explosives)
+        kSniper,    // best scoped rifle (Guns or Energy Weapons)
+        kShotgun,   // best shotgun (more than one projectile; Guns or Energy Weapons)
+        kLauncher,  // best grenade launcher (Explosives, not thrown); missile launcher / Fat Man only if none
+        kGrenade,   // best grenade (thrown explosive, not mines) by explosion damage
+        kHealing,   // stimpak, else super stimpak, else healing powder (HealingAid order)
+        kAny,       // the best weapon not on the wheel yet
+    };
+
+    // A cell of the wheel: its INI key (without the leading 's'), its slot, its default kind
+    struct HotkeyCell
+    {
+        const char* key;    // "UpLeft"
+        const char* title;  // "up-left", in messages
+        int slot;
+        HotkeyKind kind;
+    };
+    // The 7 assignable cells, clockwise from up-right
+    const std::vector<HotkeyCell>& HotkeyCells();
+    // The INI value of a kind ("pistol", "rifle", "sniper", "shotgun", "launcher", "grenade", "stimpak", "any",
+    // "off"; case ignored); <fallback> for anything else
+    HotkeyKind HotkeyKindFromName(const std::string& name, HotkeyKind fallback);
+    const char* HotkeyKindName(HotkeyKind kind);
+    // The layout by slot: the default cells, or kinds per slot from the INI. The ammo swap slot is always kOff.
+    using HotkeyLayout = std::array<HotkeyKind, kHotkeySlots>;
+    HotkeyLayout DefaultHotkeyLayout();
+
+    // The cell a weapon belongs to (kAny for weapons that fit none of the named kinds: melee, heavy, ...; kOff for
+    // what never goes on the wheel: mines, thrown weapons)
+    HotkeyKind HotkeyKindOf(const WeaponItem& w);
+
+    // Healing aid for the healing cell, most wanted first: Stimpak, Super Stimpak, Healing Powder, Legion healing
+    // powder (FalloutNV.esm form IDs)
+    const std::vector<uint32_t>& HealingAid();
+
+    struct AidItem
+    {
+        uint32_t form = 0;
+        int count = 0;
+    };
+
+    using Hotkeys = std::array<uint32_t, kHotkeySlots>;  // form per slot, 0: empty
+
+    // What the 8 slots should hold. <current> are the forms on the slots now. Each cell gets the best item of its
+    // kind; a cell whose kind has nothing gets the best weapon not on the wheel yet ("any" cells first, then
+    // in cell order) (no grenades, no missile
+    // launchers or Fat Man); else it is emptied. Weapons count only when they do damage, are not broken, are playable
+    // and have ammo (or need none). An item is on one cell at most (the game keeps one hotkey per item). Slots of kind
+    // kOff and the ammo swap slot keep what they have, and their items are never taken for another cell.
+    Hotkeys ChooseHotkeys(const std::vector<WeaponItem>& weapons, const std::vector<AidItem>& aid,
+        const HotkeyLayout& layout, const Hotkeys& current);
 }

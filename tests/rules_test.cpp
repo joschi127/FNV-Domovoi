@@ -479,6 +479,165 @@ namespace
         WeaponItem cur = Gun(5, kPistol, 10, 100, 7);
         CHECK(ChooseBetterWeapon({cur, unplayable}, cur, WeaponRules{}).form == 0);
     }
+    // -------- Quick wheel --------
+
+    WeaponItem Wheel(uint32_t form, int type, float dps, int skill = kGuns, int projectiles = 1, bool scoped = false)
+    {
+        WeaponItem w = Gun(form, type, dps, 50);
+        w.skill = skill;
+        w.projectiles = projectiles;
+        w.scoped = scoped;
+        return w;
+    }
+
+    WeaponItem Grenade(uint32_t form, float blast, int count)
+    {
+        WeaponItem w = Gun(form, kGrenade, 1, -1);
+        w.skill = kExplosives;
+        w.blast = blast;
+        w.count = count;
+        return w;
+    }
+
+    constexpr uint32_t kStim = 0x015169, kSuperStim = 0x0CCEF2, kPowder = 0x136A1D;
+
+    void HotkeyCellsMatchTheWheel()
+    {
+        // FNVVR vr_quick_wheel_layout: up 1 (ammo swap), up-right 2, right 4, down-right 7, down 6, down-left 5,
+        // left 3, up-left 0
+        const auto& cells = HotkeyCells();
+        CHECK(cells.size() == 7);
+        HotkeyLayout l = DefaultHotkeyLayout();
+        CHECK(l[0] == HotkeyKind::kPistol);
+        CHECK(l[1] == HotkeyKind::kOff);
+        CHECK(l[2] == HotkeyKind::kShotgun);
+        CHECK(l[3] == HotkeyKind::kRifle);
+        CHECK(l[4] == HotkeyKind::kLauncher);
+        CHECK(l[5] == HotkeyKind::kSniper);
+        CHECK(l[6] == HotkeyKind::kHealing);
+        CHECK(l[7] == HotkeyKind::kGrenade);
+        for (const HotkeyCell& c : cells)
+            CHECK(c.slot != kAmmoSwapSlot);
+        CHECK(HotkeyKindFromName(" Stimpak ", HotkeyKind::kAny) == HotkeyKind::kHealing);
+        CHECK(HotkeyKindFromName("OFF", HotkeyKind::kAny) == HotkeyKind::kOff);
+        CHECK(HotkeyKindFromName("nonsense", HotkeyKind::kRifle) == HotkeyKind::kRifle);
+        CHECK(std::string(HotkeyKindName(HotkeyKind::kLauncher)) == "launcher");
+    }
+
+    void HotkeyKinds()
+    {
+        CHECK(HotkeyKindOf(Wheel(1, kPistol, 10)) == HotkeyKind::kPistol);
+        CHECK(HotkeyKindOf(Wheel(1, kPistolEnergy, 10, kEnergyWeapons)) == HotkeyKind::kPistol);
+        CHECK(HotkeyKindOf(Wheel(1, kPistol, 10, kGuns, 1, true)) == HotkeyKind::kPistol);  // scoped revolver
+        CHECK(HotkeyKindOf(Wheel(1, kRifle, 10)) == HotkeyKind::kRifle);
+        CHECK(HotkeyKindOf(Wheel(1, kRifleAutomatic, 10)) == HotkeyKind::kRifle);
+        CHECK(HotkeyKindOf(Wheel(1, kRifleEnergy, 10, kEnergyWeapons)) == HotkeyKind::kRifle);
+        CHECK(HotkeyKindOf(Wheel(1, kRifle, 10, kGuns, 1, true)) == HotkeyKind::kSniper);
+        CHECK(HotkeyKindOf(Wheel(1, kRifleEnergy, 10, kEnergyWeapons, 1, true)) == HotkeyKind::kSniper);
+        CHECK(HotkeyKindOf(Wheel(1, kRifle, 10, kGuns, 7)) == HotkeyKind::kShotgun);
+        CHECK(HotkeyKindOf(Wheel(1, kRifle, 10, kExplosives)) == HotkeyKind::kLauncher);   // grenade rifle
+        CHECK(HotkeyKindOf(Wheel(1, kHeavy, 10, kExplosives)) == HotkeyKind::kLauncher);   // grenade machinegun
+        CHECK(HotkeyKindOf(Wheel(1, kLauncher, 10, kExplosives)) == HotkeyKind::kLauncher); // missile launcher
+        CHECK(HotkeyKindOf(Grenade(1, 100, 3)) == HotkeyKind::kGrenade);
+        CHECK(HotkeyKindOf(Wheel(1, kMine, 10, kExplosives)) == HotkeyKind::kOff);
+        CHECK(HotkeyKindOf(Wheel(1, kThrown, 10, kMeleeWeapons)) == HotkeyKind::kOff);
+        CHECK(HotkeyKindOf(Wheel(1, kMeleeOneHand, 10, kMeleeWeapons)) == HotkeyKind::kAny);
+        CHECK(HotkeyKindOf(Wheel(1, kHeavy, 10)) == HotkeyKind::kAny);  // minigun
+    }
+
+    void HotkeysFullWheel()
+    {
+        std::vector<WeaponItem> w = {
+            Wheel(0x10, kPistol, 20), Wheel(0x11, kPistol, 30),
+            Wheel(0x20, kRifle, 40), Wheel(0x21, kRifleAutomatic, 45),
+            Wheel(0x30, kRifle, 60, kGuns, 1, true),
+            Wheel(0x40, kRifle, 50, kGuns, 7),
+            Wheel(0x50, kRifle, 35, kExplosives), Wheel(0x51, kLauncher, 200, kExplosives),
+            Grenade(0x60, 100, 5), Grenade(0x61, 135, 2), Grenade(0x62, 300, 0),
+            Wheel(0x70, kMeleeTwoHand, 80, kMeleeWeapons),
+        };
+        std::vector<AidItem> aid = {{kSuperStim, 2}, {kStim, 10}};
+        Hotkeys cur{};
+        cur[kAmmoSwapSlot] = 0x99;
+        Hotkeys h = ChooseHotkeys(w, aid, DefaultHotkeyLayout(), cur);
+        CHECK(h[0] == 0x11);  // best pistol
+        CHECK(h[1] == 0x99);  // ammo swap untouched
+        CHECK(h[2] == 0x40);  // shotgun
+        CHECK(h[3] == 0x21);  // best unscoped rifle
+        CHECK(h[4] == 0x50);  // grenade rifle before the missile launcher
+        CHECK(h[5] == 0x30);  // sniper
+        CHECK(h[6] == kStim); // stimpak before super stimpak
+        CHECK(h[7] == 0x61);  // most blast among grenades carried (the 300 one has none left)
+    }
+
+    void HotkeysFallbacks()
+    {
+        // No shotgun, no sniper, no grenades, no stimpaks: next best weapons not on the wheel, no missile launcher
+        std::vector<WeaponItem> w = {
+            Wheel(0x10, kPistol, 20), Wheel(0x11, kPistol, 30),
+            Wheel(0x20, kRifle, 40), Wheel(0x21, kRifle, 45),
+            Wheel(0x51, kLauncher, 200, kExplosives),
+            Wheel(0x70, kMeleeTwoHand, 80, kMeleeWeapons),
+        };
+        std::vector<AidItem> aid = {{kPowder, 3}};
+        Hotkeys h = ChooseHotkeys(w, aid, DefaultHotkeyLayout(), Hotkeys{});
+        CHECK(h[0] == 0x11);
+        CHECK(h[3] == 0x21);
+        CHECK(h[4] == 0x51);   // only heavy ordnance: it may go on the launcher cell
+        CHECK(h[6] == kPowder); // healing powder when there are no stimpaks
+        // Open cells in cell order (up-right first): the melee weapon, then the other rifle, then the other pistol
+        CHECK(h[2] == 0x70);
+        CHECK(h[7] == 0x20);
+        CHECK(h[5] == 0x10);
+        // Nothing left: emptied
+        Hotkeys full{};
+        full.fill(0x55);
+        Hotkeys e = ChooseHotkeys({}, {}, DefaultHotkeyLayout(), full);
+        for (int s = 0; s < kHotkeySlots; ++s)
+            CHECK(e[s] == (s == kAmmoSwapSlot ? 0x55u : 0u));
+    }
+
+    void HotkeysOnlyUsableWeapons()
+    {
+        WeaponItem empty = Wheel(0x10, kPistol, 90);
+        empty.rounds = 0;
+        WeaponItem broken = Wheel(0x11, kPistol, 80);
+        broken.health = 0;
+        WeaponItem unplayable = Wheel(0x12, kPistol, 70);
+        unplayable.playable = false;
+        WeaponItem plain = Wheel(0x13, kPistol, 10);
+        WeaponItem recharging = Wheel(0x14, kPistolEnergy, 15, kEnergyWeapons);
+        recharging.rounds = -1;  // needs no ammo
+        Hotkeys h = ChooseHotkeys({empty, broken, unplayable, plain, recharging}, {}, DefaultHotkeyLayout(), Hotkeys{});
+        CHECK(h[0] == 0x14);
+        for (int s = 0; s < kHotkeySlots; ++s)
+            CHECK(h[s] != 0x10 && h[s] != 0x11 && h[s] != 0x12);
+    }
+
+    void HotkeysOffCellsAndOneItemPerCell()
+    {
+        // A cell set to off keeps its item, and that item is not moved elsewhere; the ammo swap's item neither
+        std::vector<WeaponItem> w = {Wheel(0x10, kPistol, 20), Wheel(0x11, kPistol, 30), Wheel(0x12, kPistol, 25)};
+        HotkeyLayout l = DefaultHotkeyLayout();
+        l[3] = HotkeyKind::kOff;
+        Hotkeys cur{};
+        cur[3] = 0x11;
+        cur[kAmmoSwapSlot] = 0x12;
+        Hotkeys h = ChooseHotkeys(w, {}, l, cur);
+        CHECK(h[3] == 0x11);
+        CHECK(h[1] == 0x12);
+        CHECK(h[0] == 0x10);
+        int count = 0;
+        for (uint32_t f : h)
+            count += f == 0x10;
+        CHECK(count == 1);
+        // "any" takes the best weapon left
+        l = DefaultHotkeyLayout();
+        l[6] = HotkeyKind::kAny;
+        Hotkeys a = ChooseHotkeys(w, {{kStim, 5}}, l, Hotkeys{});
+        CHECK(a[0] == 0x11);
+        CHECK(a[6] == 0x12);
+    }
 }
 
 int main()
@@ -517,6 +676,12 @@ int main()
         {"WeaponThrowablesLeftAlone", WeaponThrowablesLeftAlone},
         {"SkillsOfActorValues", SkillsOfActorValues},
         {"WeaponWithoutDamageIgnored", WeaponWithoutDamageIgnored},
+        {"HotkeyCellsMatchTheWheel", HotkeyCellsMatchTheWheel},
+        {"HotkeyKinds", HotkeyKinds},
+        {"HotkeysFullWheel", HotkeysFullWheel},
+        {"HotkeysFallbacks", HotkeysFallbacks},
+        {"HotkeysOnlyUsableWeapons", HotkeysOnlyUsableWeapons},
+        {"HotkeysOffCellsAndOneItemPerCell", HotkeysOffCellsAndOneItemPerCell},
     };
     for (auto& [name, test] : tests)
     {
