@@ -132,6 +132,61 @@ screen they are the D-pad hotkeys of the game.
 - Log line per change ("quick wheel (after a container): left (slot 3, rifle) 00000000 -> 000E3778"), one message:
   "Domovoi: quick wheel: left Hunting Rifle, down Stimpak" or, for more than three cells, "quick wheel: 7 cells updated".
 
+## Selling (optional)
+
+Off by default (`[Selling] bEnabled=0`).
+
+- **When**: about 15 frames after the barter menu (menu 1053) opens, once per opening. If there is nothing to sell
+  Domovoi stays quiet (log line only). Otherwise the game's own message box (no ESP) asks
+  "Sell what you don't need? (N items, X caps)" with Yes and No. The answer is read in a later frame; if the box goes
+  away without an answer (menus closed), nothing happens. Opening the barter menu again asks again.
+- **Yes**: everything is read again (merchant, inventory, hotkeys, keep list), then each stack picked is moved from the
+  player to the merchant's goods container (JIP `GetMenuTargetRef 1053` and `GetMerchantContainer`; the merchant itself
+  if it has none) with xNVSE's `RemoveMeIR`, which keeps the stack's condition and weapon mods. The caps are moved
+  from that container to the player (`RemoveItem` / `AddItem Caps001`, silent), the barter menu is refreshed (JIP
+  `RefreshItemsList`), and the HUD says "sold 7 items for 230 caps". Every sold and every kept stack is logged with its
+  reason. After that you trade as usual.
+- **Price**: per item `round(value x condition^1.5 x sell factor)`, the sell factor being the barter menu's own (JIP
+  `GetBarterPriceMult 1`: `fBarterSellBase + fBarterSellMult x Barter / 100`, with perks; 0.549 at Barter 22). Items
+  without condition (misc items) use the value alone. This is what the barter menu lists for the player's items
+  (checked in run c124 for 9mm Pistol, .357 Magnum Revolver and Leather Armor at several conditions, Acoustic Guitar,
+  Golden Gecko Egg, Carton of Cigarettes, and against a sale by hand). Exact halves round down, so Domovoi never pays
+  more than the game would; weapon mods add to the game's price but are not paid for (less, never more).
+- **At most the merchant's caps**: the caps in the goods container; the most valuable stacks first, smaller ones fill
+  up what is left. A stack is sold or kept as a whole.
+- **What is looked at**: weapons, armor and misc items (object types 40, 24, 31); ammo, aid, keys, notes and caps
+  are never even read.
+- **Never sold**: worn or equipped items, quest items, unplayable items, items on a hotkey (the quick wheel), items
+  with a base value of `fRareValue` (1000) or more, the items in `[SellingKeep]`, faction gear (the game's
+  `FactionGear...` lists), clothing with an effect (object effect and DT below 5), thrown weapons (grenades, mines,
+  throwing spears), armor that covers neither body nor head (rings, glasses ...), misc items that a recipe takes
+  (JIP `GetFormRecipes`: scrap metal, a carton of cigarettes ...) and items the merchant pays nothing for.
+- **Weapons**: per kind (the weapon module's kind: type, skill, shotgun, scope) the best `iKeepWeapons` (2) by damage
+  per second stay; equipped, hotkey and rare ones count among them (Lucky is one of your two best pistols). Then every
+  ammo type (the first ammo of a weapon's ammo list) of any carried weapon keeps its best weapon if none of its
+  weapons stays yet, so all ammo you find stays usable. The rest is sold.
+- **Armor**: per slot group (body, head) the best `iKeepArmor` (2) by the armor module's score (DT and condition;
+  power armor without Power Armor Training last) stay. Faction gear and clothing with an effect stay anyway but take no
+  place among the best, because Equip never puts them on.
+- **Misc items**: sold if they have a value, no recipe takes them and they are not in `[SellingKeep]`.
+- **Memory**: the lists exist only while the question is prepared and while selling, then they are freed; the keep
+  list is read from the INI (a temporary 64 KB buffer) at those moments only.
+- **[SellingKeep]**: lines `Master.esm:XXXXXX=Name` (form ID without the load order index); the load order index is
+  looked up in the game's list of loaded files, lines of files that are not loaded are skipped. The default list is
+  built from the game's masters (FalloutNV, the four story DLC, Gun Runners' Arsenal and the four packs) by
+  `python tools/make_keep_list.py "<game>/Data"`, which reads each master's own WEAP, ARMO and MISC records (no
+  overrides, playable, named, not quest items) and lists: weapons and armor whose editor ID or model path contains
+  "unique" (the game's unique variants: Lucky, Maria, Ratslayer, the GRA uniques, Christine's COS Recon Armor ...);
+  misc items with a value whose editor ID marks them as more than junk: schematics, recipes, Lucky 38 and Novac
+  house upgrades, Gun Runners' Arsenal ammo boxes, bobby pins, NCR and Legion money, dogtags and ears, keycards,
+  tokens, lottery tickets, and side quest items (editor IDs `V..`, `MS..`, `FF..`, `HV..`, `NVCC..`). Add your own
+  lines the same way.
+- **Co-op (New Vegas True Co-op)**: selling uses the same commands a mod script would; it moves items and caps between
+  the player and the merchant's container, which the co-op mod syncs like a trade by hand. Risks, untested with two
+  players: both players selling at the same merchant at the same moment could both be paid from the same caps (each
+  game checks only its own view of the container); on a guest the merchant's container is the guest's copy, so caps
+  and goods may differ until the host's state arrives. Nothing is sold without the question being answered.
+
 ## Not (yet)
 
 - Traits, tag skills at the start and implants are left to the player.

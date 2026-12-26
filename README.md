@@ -15,6 +15,12 @@ A small helper for *Fallout: New Vegas* that takes the fiddly menu work off your
 - **Quick wheel** (optional, off by default): `[Hotkeys] bEnabled=1` keeps the game's hotkeys (the cells of FNVVR's
   quick wheel) filled with your best pistol, rifle, sniper rifle, shotgun, grenade launcher, grenade and stimpaks.
 
+- **Selling** (optional, off by default): `[Selling] bEnabled=1` asks "Sell what you don't need?" when you open a
+  trader's barter menu; Yes sells spare weapons (the two best of each kind stay, plus one weapon for every ammo type
+  you carry a weapon for), spare body armor and headgear (the two best stay) and junk with a value that no recipe
+  needs, at the game's own price and only as far as the trader's caps go. Ammo, aid, quest items, faction armor,
+  unique and valuable items are never sold.
+
 - **Carry weight** (optional, off by default): `[Character] iCarryWeight` raises the carry weight of every character
   you load once to at least that value (it stays in the save).
 - **Wear** (optional, off by default): `[Character] fWeaponWear` / `fArmorWear` scale how fast weapons and armor lose
