@@ -79,7 +79,6 @@ namespace domovoi
         // (one stack after the other: move it, count and pay it a frame later)
         int m_sellState = 0;
         uint64_t m_sellAt = 0;
-        std::string m_sellText;           // the question, for asking it again
         uint64_t m_sellAskedAt = 0;       // when the question appeared (GetTickCount64)
         bool m_sellAskedAgain = false;    // an answer came too soon once already
         std::vector<SellItem> m_sellQueue;  // the stacks being sold (freed when done)

@@ -132,6 +132,7 @@ namespace domovoi
                 {
                     m_sellState = 1;
                     m_sellAt = m_frame + kSellOfferFrames;
+                    m_sellAskedAgain = false;
                 }
                 else if ((menu == 0 || menu == game::kMenuDialog) && m_sellState)
                     EndBarter();
@@ -191,15 +192,11 @@ namespace domovoi
             int answer = game::Answer();
             if (answer >= 0 && !m_sellAskedAgain && GetTickCount64() < m_sellAskedAt + kSellAnswerMs)
             {
+                // A new box in the frame the old one answered does not show (c124 s8): offer again a bit later
                 m_sellAskedAgain = true;
                 Log("selling: answer %d came too soon; asking again", answer);
-                if (game::Ask(m_sellText, "No", "Yes"))
-                    m_sellAskedAt = GetTickCount64();
-                else
-                {
-                    m_sellState = 3;
-                    Log("selling: the game did not show the question again");
-                }
+                m_sellState = 1;
+                m_sellAt = m_frame + kSellOfferFrames;
             }
             else if (answer == 1)
             {
@@ -739,9 +736,7 @@ namespace domovoi
             Log("selling: the game did not show the question");
             return;
         }
-        m_sellText = text;
         m_sellAskedAt = GetTickCount64();
-        m_sellAskedAgain = false;
         Log("selling: asked \"%s\"", text.c_str());
         m_sellState = 2;
     }
