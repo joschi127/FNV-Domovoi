@@ -22,6 +22,7 @@ namespace domovoi
         constexpr uint64_t kIniCheckFrames = 120;
         constexpr uint64_t kVerifyFrames = 20;
         constexpr uint64_t kAmmoCheckFrames = 10;
+        constexpr uint64_t kSellOfferFrames = 15;   // the barter menu sets itself up before the question comes
 
         std::string Signed(int n)
         {
@@ -64,6 +65,7 @@ namespace domovoi
         m_carryCheckAt = 0;
         m_hotkeysAt = 0;
         m_refused.clear();
+        EndBarter();
     }
 
     void Domovoi::Tick()
@@ -91,6 +93,10 @@ namespace domovoi
                     for (const HotkeyCell& cell : HotkeyCells())
                         full += std::string(" ") + cell.title + "=" + HotkeyKindName(s.hotkeyLayout[cell.slot]);
                 }
+                char selling[128];
+                std::snprintf(selling, sizeof(selling), "; selling %d (keep %d weapons per kind, %d armor per slot, rare from %.0f)",
+                    s.selling, s.sellKeepWeapons, s.sellKeepArmor, s.sellRareValue);
+                full += selling;
                 if (!s.hotkeyUnknown.empty())
                     full += "; [Hotkeys] unknown kind, default kept: " + s.hotkeyUnknown;
                 if (m_settingsLine != full)
@@ -120,6 +126,13 @@ namespace domovoi
                     m_tidyWanted = "after trading";
                 else if (tidies && menu == game::kMenuSleepWait && s.afterSleepWait)
                     m_tidyWanted = "after sleeping or waiting";
+                if (menu == game::kMenuBarter && m_sellState == 0 && s.selling)
+                {
+                    m_sellState = 1;
+                    m_sellAt = m_frame + kSellOfferFrames;
+                }
+                else if ((menu == 0 || menu == game::kMenuDialog) && m_sellState)
+                    EndBarter();
                 // Container -> message box -> nothing, or barter -> dialogue -> nothing: tidy up once all are closed
                 if (menu == 0 && m_tidyWanted)
                 {
@@ -162,6 +175,23 @@ namespace domovoi
                     Log("carry weight %d, at least %d: nothing to do", -before, s.carryWeight);
                 else
                     Log("carry weight: the call failed");
+            }
+        }
+
+        if (m_sellState == 1 && m_frame >= m_sellAt && m_menu == game::kMenuBarter)
+            OfferSales();
+        else if (m_sellState == 2)
+        {
+            int answer = game::Answer();
+            if (answer == 0)
+            {
+                m_sellState = 3;
+                Sell();
+            }
+            else if (answer > 0)
+            {
+                m_sellState = 3;
+                Log("selling: declined");
             }
         }
 
@@ -596,5 +626,136 @@ namespace domovoi
             m_wearApplied[0] = s.weaponWear;
             m_wearApplied[1] = s.armorWear;
         }
+    }
+
+    // -------- Selling --------
+
+    bool Domovoi::PlanSales(game::Merchant& merchant, std::vector<SellItem>& items, SellPlan& plan)
+    {
+        const Settings& s = m_ini.Get();
+        if (!game::ReadMerchant(merchant))
+        {
+            Log("selling: the barter menu's merchant can't be read");
+            return false;
+        }
+        bool training = false;
+        if (!game::ReadSellItems(items, training))
+        {
+            Log("selling: the inventory can't be read");
+            return false;
+        }
+        Hotkeys hotkeys{};
+        game::ReadHotkeys(hotkeys);
+        // [SellingKeep]: "Master.esm:XXXXXX=Name" lines, resolved for this sale only
+        std::vector<uint32_t> listed;
+        std::vector<std::pair<std::string, int>> indices;
+        for (const std::string& line : ReadSection(m_ini.Path(), "SellingKeep"))
+        {
+            size_t colon = line.find(':');
+            size_t equals = line.find('=');
+            if (colon == std::string::npos || (equals != std::string::npos && equals < colon))
+                continue;
+            std::string file = line.substr(0, colon);
+            uint32_t local = static_cast<uint32_t>(std::strtoul(line.c_str() + colon + 1, nullptr, 16)) & 0xFFFFFF;
+            auto known = std::find_if(indices.begin(), indices.end(), [&](const auto& p) { return p.first == file; });
+            int index = known != indices.end() ? known->second : game::ModIndex(file);
+            if (known == indices.end())
+                indices.emplace_back(file, index);
+            if (index >= 0)
+                listed.push_back((static_cast<uint32_t>(index) << 24) | local);
+        }
+        std::sort(listed.begin(), listed.end());
+        for (SellItem& item : items)
+        {
+            item.hotkey = std::find(hotkeys.begin(), hotkeys.end(), item.form) != hotkeys.end();
+            item.listed = std::binary_search(listed.begin(), listed.end(), item.form);
+            item.price = SellPrice(item.value, item.health, merchant.sellFactor, item.category != SellCategory::kMisc);
+        }
+        SellRules rules;
+        rules.keepWeapons = s.sellKeepWeapons;
+        rules.keepArmor = s.sellKeepArmor;
+        rules.rareValue = s.sellRareValue;
+        rules.powerArmorTraining = training;
+        plan = ChooseSales(items, rules, merchant.caps);
+        Log("selling: merchant %08X, goods in %08X with %d caps (menu shows %d), sell factor %.3f; %zu stacks carried, "
+            "%zu listed as rare; %d items for %d caps, %d stacks left for lack of caps", merchant.ref, merchant.container,
+            merchant.caps, merchant.gold, merchant.sellFactor, items.size(), listed.size(), plan.items, plan.caps,
+            plan.leftForCaps);
+        return true;
+    }
+
+    void Domovoi::OfferSales()
+    {
+        m_sellState = 3;  // once per barter menu, whatever happens
+        game::Merchant merchant;
+        std::vector<SellItem> items;
+        SellPlan plan;
+        if (!PlanSales(merchant, items, plan))
+            return;
+        if (plan.items == 0)
+        {
+            Log("selling: nothing to sell");
+            return;
+        }
+        std::string text = "Sell what you don't need? (" + std::to_string(plan.items) + (plan.items == 1 ? " item, " : " items, ") +
+            std::to_string(plan.caps) + " caps)";
+        if (!game::Ask(text, "Yes", "No"))
+        {
+            Log("selling: the game did not show the question");
+            return;
+        }
+        Log("selling: asked \"%s\"", text.c_str());
+        m_sellState = 2;
+    }
+
+    void Domovoi::Sell()
+    {
+        if (!game::BarterOpen())
+        {
+            Log("selling: the barter menu closed before the answer; nothing sold");
+            return;
+        }
+        // Read everything again: the answer came a few frames later
+        game::Merchant merchant;
+        std::vector<SellItem> items;
+        SellPlan plan;
+        if (!PlanSales(merchant, items, plan))
+            return;
+        int sold = 0, owed = 0;
+        for (size_t index : plan.sell)
+        {
+            const SellItem& item = items[index];
+            int moved = game::MoveStack(item, merchant.container);
+            if (moved <= 0)
+            {
+                Log("selling: %s (%08X) could not be moved (%d)", game::Name(item.form).c_str(), item.form, moved);
+                continue;
+            }
+            // Never pay for more than the plan counted (a stack the game merged with another one)
+            int paid = (std::min)(moved, item.count) * item.price;
+            sold += moved;
+            owed += paid;
+            Log("selling: %s x%d (condition %.0f %%, value %d) for %d caps", game::Name(item.form).c_str(), moved,
+                item.health * 100.0f, item.value, paid);
+        }
+        for (size_t n = 0; n < items.size(); ++n)
+            if (plan.why[n])
+                Log("selling: kept %s x%d: %s", game::Name(items[n].form).c_str(), items[n].count, plan.why[n]);
+        int got = game::TakeCaps(merchant.container, owed);
+        if (got != owed)
+            Log("selling: the merchant paid %d of %d caps", got, owed);
+        game::RefreshBarter();
+        Say("sold " + std::to_string(sold) + (sold == 1 ? " item for " : " items for ") + std::to_string(got) + " caps");
+    }
+
+    void Domovoi::EndBarter()
+    {
+        if (m_sellState == 2)
+        {
+            Log("selling: the question went away unanswered");
+            game::Forget();
+        }
+        m_sellState = 0;
+        m_sellAt = 0;
     }
 }

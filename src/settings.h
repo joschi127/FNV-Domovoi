@@ -7,6 +7,7 @@
 #include "rules.h"
 
 #include <string>
+#include <vector>
 
 namespace domovoi
 {
@@ -42,10 +43,18 @@ namespace domovoi
         // Wear of weapons and armor: factor on the game's own values, set after every load (1: the game's, 0: none)
         float weaponWear = 1.0f;
         float armorWear = 1.0f;
+        // Selling: offer to sell what is not needed when the barter menu opens; off by default
+        bool selling = false;
+        int sellKeepWeapons = 2;
+        int sellKeepArmor = 2;
+        float sellRareValue = 1000.0f;
         // Test aids
         bool tidyAfterLoad = false;
         bool tidyNow = false;  // set to 1 to tidy up once; Domovoi writes it back to 0
     };
+
+    // The lines of an INI section ("key=value" each; comments and empty lines left out), read on demand
+    std::vector<std::string> ReadSection(const std::string& path, const char* section);
 
     class SettingsFile
     {

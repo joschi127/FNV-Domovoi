@@ -40,6 +40,11 @@ namespace domovoi
         void CheckAmmo();
         void TidyHotkeys(const char* why);
         void SwitchWeapon(const WeaponChange& change, const std::vector<WeaponItem>& items);
+        // Selling: the plan for the open barter menu (lists only for the moment they are needed)
+        bool PlanSales(game::Merchant& merchant, std::vector<SellItem>& items, SellPlan& plan);
+        void OfferSales();
+        void Sell();
+        void EndBarter();
 
         SettingsFile m_ini;
         uint64_t m_frame = 0;
@@ -67,5 +72,8 @@ namespace domovoi
         uint64_t m_carryCheckAt = 0;      // check the carry weight from this frame on (0: nothing pending)
         uint64_t m_closeLevelUpAt = 0;    // close the filled level-up menu at this time (GetTickCount64; 0: nothing)
         std::string m_closeLevelUpText;   // the message once it closed
+        // Selling, per barter menu: 0 none open, 1 open (offer at m_sellAt), 2 the question is up, 3 done
+        int m_sellState = 0;
+        uint64_t m_sellAt = 0;
     };
 }

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 
 #include <windows.h>
 
@@ -28,6 +29,23 @@ namespace domovoi
                 return fallback;
             return !(v[0] == '0' || v == "false" || v == "off" || v == "no");
         }
+    }
+
+    std::vector<std::string> ReadSection(const std::string& path, const char* section)
+    {
+        std::vector<std::string> lines;
+        // A temporary buffer, gone when the call returns (the list has some hundred short lines)
+        std::vector<char> buffer(64 * 1024);
+        DWORD size = GetPrivateProfileSectionA(section, buffer.data(), static_cast<DWORD>(buffer.size()), path.c_str());
+        for (DWORD i = 0; i < size;)
+        {
+            const char* line = buffer.data() + i;
+            size_t length = std::strlen(line);
+            if (length && line[0] != ';' && line[0] != '#')
+                lines.emplace_back(line, length);
+            i += static_cast<DWORD>(length) + 1;
+        }
+        return lines;
     }
 
     bool SettingsFile::Refresh()
@@ -72,6 +90,12 @@ namespace domovoi
                 s.hotkeyUnknown += (s.hotkeyUnknown.empty() ? "" : ", ") + key + "=" + value;
         }
         s.carryWeight = std::atoi(Read(m_path, "Character", "iCarryWeight", "0").c_str());
+        s.selling = Flag(m_path, "Selling", "bEnabled", s.selling);
+        s.sellKeepWeapons = std::clamp(std::atoi(Read(m_path, "Selling", "iKeepWeapons", "2").c_str()), 1, 20);
+        s.sellKeepArmor = std::clamp(std::atoi(Read(m_path, "Selling", "iKeepArmor", "2").c_str()), 1, 20);
+        s.sellRareValue = static_cast<float>(std::atof(Read(m_path, "Selling", "fRareValue", "1000").c_str()));
+        if (s.sellRareValue <= 0)
+            s.sellRareValue = 1000.0f;
         s.tidyAfterLoad = Flag(m_path, "Test", "bTidyAfterLoad", s.tidyAfterLoad);
         s.tidyNow = Flag(m_path, "Test", "bTidyNow", s.tidyNow);
         m_settings = s;
