@@ -315,7 +315,8 @@ namespace domovoi
     // carried weapon fires keeps its best weapon; armor beyond the best keepArmor per slot (body, head); misc items with
     // a value that are not crafting parts. Never: equipped, quest, unplayable, hotkey or listed items, items worth
     // rareValue or more, faction gear, clothing with an effect, thrown weapons, armor of no body or head slot, items the
-    // merchant pays nothing for. Kept items (also the never-sold ones) count towards the best of their kind. A stack is
+    // merchant pays nothing for. Kept items (also the never-sold ones) count towards the best of their kind, except
+    // faction gear and clothing with an effect, which Equip never puts on. A stack is
     // kept or sold as a whole. At most <merchantCaps> caps: the most valuable stacks first, smaller ones fill up.
     SellPlan ChooseSales(const std::vector<SellItem>& items, const SellRules& rules, int merchantCaps);
 

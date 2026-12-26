@@ -669,13 +669,18 @@ namespace domovoi
                     }
         }
 
-        // Armor: per slot (body, head) the best by score are kept; power armor without training ranks last
+        // Armor: per slot (body, head) the best by score are kept; power armor without training ranks last. Faction
+        // gear and clothing with an effect stay anyway but take no place among the best: Equip never puts them on.
         for (ArmorGroup group : {ArmorGroup::kBody, ArmorGroup::kHead})
         {
             std::vector<size_t> pieces;
             for (size_t n = 0; n < items.size(); ++n)
-                if (items[n].category == SellCategory::kArmor && items[n].playable && GroupOf(items[n].armor.slots) == group)
+            {
+                const SellItem& i = items[n];
+                if (i.category == SellCategory::kArmor && i.playable && GroupOf(i.armor.slots) == group &&
+                    !i.armor.factionGear && !(i.armor.enchanted && i.armor.dt < kClothingMaxDT))
                     pieces.push_back(n);
+            }
             auto score = [&](size_t n) {
                 const ArmorItem& a = items[n].armor;
                 return a.powerArmor && !rules.powerArmorTraining ? -1.0f : ArmorScore(a);

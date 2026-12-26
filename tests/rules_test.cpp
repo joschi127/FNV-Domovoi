@@ -796,6 +796,14 @@ namespace
         p = ChooseSales(special, {}, 10000);
         CHECK(!Sold(p, special, 3) && !Sold(p, special, 4) && !Sold(p, special, 5));
         CHECK(Sold(p, special, 6) && !Sold(p, special, 1) && !Sold(p, special, 2));
+        // Faction gear and clothing with an effect are kept but do not take a place among the best (Equip never puts
+        // them on, c124)
+        std::vector<SellItem> faction = {Suit(1, 10), Suit(2, 8), Suit(3, 30), Suit(4, 4), Suit(5, 6)};
+        faction[2].armor.factionGear = true;
+        faction[3].armor.enchanted = true;
+        p = ChooseSales(faction, {}, 10000);
+        CHECK(!Sold(p, faction, 1) && !Sold(p, faction, 2) && !Sold(p, faction, 3) && !Sold(p, faction, 4));
+        CHECK(Sold(p, faction, 5));
         // Power armor without training ranks last
         std::vector<SellItem> pa = {Suit(1, 30), Suit(2, 10), Suit(3, 8)};
         pa[0].armor.powerArmor = true;
