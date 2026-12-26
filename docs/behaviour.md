@@ -156,3 +156,12 @@ screen they are the D-pad hotkeys of the game.
   checks `player.GetAV CarryWeight`; if it is below the value it adds the value once with `ModAV CarryWeight`
   (message "carry weight 190 -> 10190"). The bonus is kept in the save, so it is not added twice. Setting it back
   to 0 does not remove it: `player.modav carryweight -<value>` in the console does.
+
+## Wear (optional)
+
+- `[Character] fWeaponWear` and `fArmorWear` (1 = the game's wear, 0 = none, 0.5 = half). After every load and when
+  the INI changes, Domovoi sets the game settings that take condition from items: `fDamageWeaponMult` and
+  `fDamageToWeaponValue` (weapons; the per-type `fDamageToWeapon...Mult` are -1 in the game, "not used", and stay
+  untouched) and `fDamageToArmorPercentage` (armor) to the game's own value times the factor. The game's values are read
+  once, before the first change, so mods that change them are respected. Game settings are not kept in the save: with
+  1 (or without Domovoi) the game's wear is back. Items that are already worn stay as they are.

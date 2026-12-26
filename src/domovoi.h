@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "game.h"
 #include "rules.h"
 #include "settings.h"
 
@@ -31,6 +32,10 @@ namespace domovoi
         void Tidy(const char* why);
         void Say(const std::string& text);
         void Verify();
+        void ApplyWear(const Settings& s);
+        float m_wearOriginal[game::kWearSettings] = {};
+        bool m_wearKnown = false;
+        float m_wearApplied[2] = {1.0f, 1.0f};
         void TidyWeapons(const char* why);
         void CheckAmmo();
         void TidyHotkeys(const char* why);

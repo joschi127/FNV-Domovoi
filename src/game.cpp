@@ -47,7 +47,7 @@ namespace domovoi::game
         {
             kActiveMenu, kCalm, kLevel, kSkills, kMenuSkillPoints, kMenuPerks, kPerks, kAddPerk, kPage, kClearPoints,
             kArmor, kPowerArmorTraining, kEquip, kWorn, kName, kWeapons, kWeaponInHand, kEquipWeapon, kCarryWeight,
-            kHotkeys, kSetHotkey, kClearHotkey, kItemCount, kBlast,
+            kHotkeys, kSetHotkey, kClearHotkey, kItemCount, kBlast, kWearGet, kWearSet,
             kAddSkillFirst,  // one per skill
             kCount = kAddSkillFirst + kSkillCount
         };
@@ -294,6 +294,19 @@ namespace domovoi::game
                 "if rProj\n let rExp := GetProjectileExplosion rProj\n"
                 " if rExp\n  let fBlast := GetExplosionTraitNumeric rExp 1\n endif\nendif\n"
                 "SetFunctionValue fBlast")};
+            // Wear: the game settings that take condition from weapons and armor when they are used or hit.
+            // WearGet <i> reads one; WearSet <i + 8 * value in 1/100000> sets it (one int argument only)
+            std::string get = "float fV\n", set = "int iI\nfloat fV\nlet iI := iArg % 8\nlet fV := (iArg - iI) / 800000\n";
+            for (int i = 0; i < kWearSettings; ++i)
+            {
+                std::string name = kWearNames[i];
+                get += std::string(i ? "elseif" : "if") + " iI == " + std::to_string(i) +
+                    "\n let fV := GetNumericGameSetting \"" + name + "\"\n";
+                set += std::string(i ? "elseif" : "if") + " iI == " + std::to_string(i) +
+                    "\n SetNumericGameSetting \"" + name + "\" fV\n";
+            }
+            g_functions[kWearGet] = {"WearGet", Fn("int iI", get + "endif\nSetFunctionValue fV")};
+            g_functions[kWearSet] = {"WearSet", Fn("int iArg", set + "endif\nSetFunctionValue 1")};
             g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that
@@ -448,6 +461,28 @@ namespace domovoi::game
     bool CalmMoment()
     {
         return Number(kCalm, 0) != 0;
+    }
+
+    const char* const kWearNames[kWearSettings] = {"fDamageWeaponMult", "fDamageToWeaponValue", "fDamageToWeaponGunMult",
+        "fDamageToWeaponEnergyMult", "fDamageToWeaponLauncherMult", "fDamageToWeaponMeleeMult", "fDamageToArmorPercentage"};
+
+    bool GetWear(int index, float& value)
+    {
+        Element result;
+        if (index < 0 || index >= kWearSettings || !CallInt(kWearGet, result, index) ||
+            result.GetType() != Element::kType_Numeric)
+            return false;
+        value = static_cast<float>(result.GetNumber());
+        return true;
+    }
+
+    bool SetWear(int index, float value)
+    {
+        Element result;
+        long scaled = std::lround(value * 100000.0);
+        if (index < 0 || index >= kWearSettings || scaled < 0 || scaled > 2000000)
+            return false;
+        return CallInt(kWearSet, result, index + 8 * static_cast<int>(scaled)) && result.GetNumber() != 0;
     }
 
     int RaiseCarryWeight(int bonus)

@@ -2,6 +2,7 @@
 
 #include "settings.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 
@@ -42,6 +43,8 @@ namespace domovoi
         Settings s;  // defaults for whatever the file leaves out (or no file)
         s.enabled = Flag(m_path, "General", "bEnabled", s.enabled);
         s.messages = Flag(m_path, "General", "bMessages", s.messages);
+        s.weaponWear = std::clamp(static_cast<float>(std::atof(Read(m_path, "Character", "fWeaponWear", "1").c_str())), 0.0f, 10.0f);
+        s.armorWear = std::clamp(static_cast<float>(std::atof(Read(m_path, "Character", "fArmorWear", "1").c_str())), 0.0f, 10.0f);
         s.messageSeconds = static_cast<float>(std::atof(Read(m_path, "General", "fMessageSeconds", "6").c_str()));
         s.levelUpCloseDelay = static_cast<float>(std::atof(Read(m_path, "Character", "fCloseDelay", "1").c_str()));
         s.character = Flag(m_path, "Character", "bEnabled", s.character);

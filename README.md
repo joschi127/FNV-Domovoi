@@ -17,6 +17,8 @@ A small helper for *Fallout: New Vegas* that takes the fiddly menu work off your
 
 - **Carry weight** (optional, off by default): `[Character] iCarryWeight` raises the carry weight of every character
   you load once to at least that value (it stays in the save).
+- **Wear** (optional, off by default): `[Character] fWeaponWear` / `fArmorWear` scale how fast weapons and armor lose
+  condition (0 = no wear); set after every load, nothing is kept in the save.
 
 It never touches faction disguises, quest items, clothing with special effects you wear on purpose (for example a lab
 coat) unless real armor (DT 5 or more) beats it, or power armor without training. There is no ESP: nothing is added to your load order or your save.

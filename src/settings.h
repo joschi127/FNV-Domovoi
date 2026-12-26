@@ -39,6 +39,9 @@ namespace domovoi
         std::string hotkeyUnknown;  // INI values of [Hotkeys] cells that name no kind (the cell keeps its default)
         // Carry weight: raised once per character to at least this (0: off); ModAV, so it stays in the save
         int carryWeight = 0;
+        // Wear of weapons and armor: factor on the game's own values, set after every load (1: the game's, 0: none)
+        float weaponWear = 1.0f;
+        float armorWear = 1.0f;
         // Test aids
         bool tidyAfterLoad = false;
         bool tidyNow = false;  // set to 1 to tidy up once; Domovoi writes it back to 0

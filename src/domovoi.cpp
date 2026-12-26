@@ -152,6 +152,7 @@ namespace domovoi
         if (m_carryCheckAt && m_frame >= m_carryCheckAt && m_menu == 0)
         {
             m_carryCheckAt = 0;
+            ApplyWear(s);
             if (s.carryWeight > 0)
             {
                 int before = game::RaiseCarryWeight(s.carryWeight);
@@ -559,5 +560,41 @@ namespace domovoi
             Say("quick wheel: " + std::to_string(changes) + " cells updated");
         else if (changes)
             Say("quick wheel: " + text);
+    }
+
+    // Weapon and armor wear: the game's own values times the INI factors, after every load (game settings are not
+    // kept in the save, so 1 gives the game's values back). The game's values are read once, before the first change.
+    void Domovoi::ApplyWear(const Settings& s)
+    {
+        if (!m_wearKnown)
+        {
+            if (s.weaponWear == 1.0f && s.armorWear == 1.0f)
+                return;  // nothing changed yet and nothing to change
+            for (int i = 0; i < game::kWearSettings; ++i)
+                if (!game::GetWear(i, m_wearOriginal[i]))
+                {
+                    Log("wear: could not read %s", game::kWearNames[i]);
+                    return;
+                }
+            m_wearKnown = true;
+            Log("wear: the game's values %.3f %.3f %.3f %.3f %.3f %.3f, armor %.3f", m_wearOriginal[0], m_wearOriginal[1],
+                m_wearOriginal[2], m_wearOriginal[3], m_wearOriginal[4], m_wearOriginal[5], m_wearOriginal[6]);
+        }
+        bool ok = true;
+        for (int i = 0; i < game::kWearSettings; ++i)
+        {
+            if (m_wearOriginal[i] < 0.0f)
+                continue;  // not used by the game
+            float factor = i == game::kWearArmor ? s.armorWear : s.weaponWear;
+            ok = game::SetWear(i, m_wearOriginal[i] * factor) && ok;
+        }
+        if (!ok)
+            Log("wear: setting a value failed");
+        else if (s.weaponWear != m_wearApplied[0] || s.armorWear != m_wearApplied[1])
+        {
+            Log("wear: weapons x%.2f, armor x%.2f", s.weaponWear, s.armorWear);
+            m_wearApplied[0] = s.weaponWear;
+            m_wearApplied[1] = s.armorWear;
+        }
     }
 }
