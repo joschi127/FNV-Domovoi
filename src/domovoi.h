@@ -44,6 +44,9 @@ namespace domovoi
         bool PlanSales(game::Merchant& merchant, std::vector<SellItem>& items, SellPlan& plan);
         void OfferSales();
         void Sell();
+        void SellStep();
+        void CountSold();
+        void FinishSelling(const char* why);
         void EndBarter();
 
         SettingsFile m_ini;
@@ -72,11 +75,18 @@ namespace domovoi
         uint64_t m_carryCheckAt = 0;      // check the carry weight from this frame on (0: nothing pending)
         uint64_t m_closeLevelUpAt = 0;    // close the filled level-up menu at this time (GetTickCount64; 0: nothing)
         std::string m_closeLevelUpText;   // the message once it closed
-        // Selling, per barter menu: 0 none open, 1 open (offer at m_sellAt), 2 the question is up, 3 done
+        // Selling, per barter menu: 0 none open, 1 open (offer at m_sellAt), 2 the question is up, 3 done, 4 selling
+        // (one stack after the other: move it, count and pay it a frame later)
         int m_sellState = 0;
         uint64_t m_sellAt = 0;
         std::string m_sellText;           // the question, for asking it again
         uint64_t m_sellAskedAt = 0;       // when the question appeared (GetTickCount64)
         bool m_sellAskedAgain = false;    // an answer came too soon once already
+        std::vector<SellItem> m_sellQueue;  // the stacks being sold (freed when done)
+        size_t m_sellNext = 0;            // the stack moved or to move next
+        uint32_t m_sellContainer = 0;     // the merchant's goods
+        int m_sellBefore = -1;            // the player's count of the stack's item before the move (-1: not moved yet)
+        int m_sellWaits = 0;              // frames waited for the count to drop
+        int m_sold = 0, m_owed = 0, m_paid = 0;
     };
 }

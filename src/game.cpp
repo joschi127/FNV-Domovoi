@@ -434,10 +434,11 @@ namespace domovoi::game
                 "loop\n"
                 "SetFunctionValue aOut")};
             // Moves the stack of rBase with these mods (weapons) whose condition is nearest fHealth and that is not
-            // worn to rCont (xNVSE RemoveMeIR keeps the stack's condition and mods): the items moved. The inventory
-            // reference is gone once moved, so the second loop stops right there.
+            // worn to rCont (xNVSE RemoveMeIR keeps the stack's condition and mods): 1 if a stack was handed over,
+            // 0 if none fits. The inventory reference is gone once moved, so the second loop stops right there. The
+            // caller counts the items moved on a later frame (the removal may take effect only then).
             g_functions[kMoveStack] = {"MoveStack", Fn("ref rBase, float fHealth, int iMods, ref rCont",
-                "ref rItem\nfloat fNow\nfloat fBest\nint iBefore\nint iFits\n"
+                "ref rItem\nfloat fNow\nfloat fBest\nint iMoved\nint iFits\n"
                 "let fBest := 10\n"
                 "foreach rItem <- player\n"
                 " if rItem.GetBaseObject == rBase\n"
@@ -452,7 +453,6 @@ namespace domovoi::game
                 "  endif\n"
                 " endif\n"
                 "loop\n"
-                "let iBefore := player.GetItemCount rBase\n"
                 "foreach rItem <- player\n"
                 " if rItem.GetBaseObject == rBase\n"
                 "  let iFits := 0\n"
@@ -464,12 +464,13 @@ namespace domovoi::game
                 "   let fNow := rItem.GetItemRefCurrentHealth 1\n"
                 "   if abs (fNow - fHealth) <= fBest + 0.001\n"
                 "    rItem.RemoveMeIR rCont\n"
+                "    let iMoved := 1\n"
                 "    break\n"
                 "   endif\n"
                 "  endif\n"
                 " endif\n"
                 "loop\n"
-                "SetFunctionValue (iBefore - (player.GetItemCount rBase))")};
+                "SetFunctionValue iMoved")};
             g_functions[kTakeCaps] = {"TakeCaps", Fn("ref rCont, int iCaps",
                 "int iHave\n"
                 "let iHave := rCont.GetItemCount Caps001\n"

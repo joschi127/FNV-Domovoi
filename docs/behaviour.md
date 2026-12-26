@@ -144,10 +144,13 @@ Off by default (`[Selling] bEnabled=0`).
   happens. Opening the barter menu again asks again.
 - **Yes**: everything is read again (merchant, inventory, hotkeys, keep list), then each stack picked is moved from the
   player to the merchant's goods container (JIP `GetMenuTargetRef 1053` and `GetMerchantContainer`; the merchant itself
-  if it has none) with xNVSE's `RemoveMeIR`, which keeps the stack's condition and weapon mods. The caps are moved
-  from that container to the player (`RemoveItem` / `AddItem Caps001`, silent), the barter menu is refreshed (JIP
-  `RefreshItemsList`), and the HUD says "sold 7 items for 230 caps". Every sold and every kept stack is logged with its
-  reason. After that you trade as usual.
+  if it has none) with xNVSE's `RemoveMeIR`, which keeps the stack's condition and weapon mods. One stack at a time:
+  it is moved, a frame later (up to five frames) the items that left the inventory are counted and paid right away
+  from that container (`RemoveItem` / `AddItem Caps001`, silent; never for more items than planned). If the merchant
+  runs out of caps, selling stops there. At the end the barter menu is refreshed (JIP `RefreshItemsList`) and the HUD
+  says "sold 7 items for 230 caps" (nothing if nothing was sold), plus "the merchant paid X of Y caps" if he paid less
+  than owed. Closing the barter menu while selling stops it (the stack just moved is still counted and paid). Every
+  sold and every kept stack is logged with its reason. After that you trade as usual.
 - **Price**: per item `round(value x condition^1.5 x sell factor)`, the sell factor being the barter menu's own (JIP
   `GetBarterPriceMult 1`: `fBarterSellBase + fBarterSellMult x Barter / 100`, with perks; 0.549 at Barter 22). Items
   without condition (misc items) use the value alone. This is what the barter menu lists for the player's items

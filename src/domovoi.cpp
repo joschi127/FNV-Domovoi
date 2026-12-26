@@ -23,6 +23,7 @@ namespace domovoi
         constexpr uint64_t kVerifyFrames = 20;
         constexpr uint64_t kAmmoCheckFrames = 10;
         constexpr uint64_t kSellOfferFrames = 15;   // the barter menu sets itself up before the question comes
+        constexpr int kSellCountFrames = 5;         // frames to wait for a moved stack to leave the inventory
         constexpr uint64_t kSellAnswerMs = 1000;    // an answer sooner than this after the question is asked again (once)
 
         std::string Signed(int n)
@@ -181,6 +182,8 @@ namespace domovoi
 
         if (m_sellState == 1 && m_frame >= m_sellAt && m_menu == game::kMenuBarter)
             OfferSales();
+        else if (m_sellState == 4)
+            SellStep();
         else if (m_sellState == 2)
         {
             // Buttons: 0 No (first, so a stray press of A keeps everything), 1 Yes. An answer within a second of the
@@ -201,7 +204,7 @@ namespace domovoi
             else if (answer == 1)
             {
                 m_sellState = 3;
-                Sell();
+                Sell();  // 4 from here on if there is something to sell
             }
             else if (answer >= 0)
             {
@@ -746,35 +749,115 @@ namespace domovoi
         SellPlan plan;
         if (!PlanSales(merchant, items, plan))
             return;
-        int sold = 0, owed = 0;
-        for (size_t index : plan.sell)
-        {
-            const SellItem& item = items[index];
-            int moved = game::MoveStack(item, merchant.container);
-            if (moved <= 0)
-            {
-                Log("selling: %s (%08X) could not be moved (%d)", game::Name(item.form).c_str(), item.form, moved);
-                continue;
-            }
-            // Never pay for more than the plan counted (a stack the game merged with another one)
-            int paid = StackPrice(item, (std::min)(moved, item.count));
-            sold += moved;
-            owed += paid;
-            Log("selling: %s x%d (condition %.0f %%, value %d) for %d caps", game::Name(item.form).c_str(), moved,
-                item.health * 100.0f, item.value, paid);
-        }
         for (size_t n = 0; n < items.size(); ++n)
             if (plan.why[n])
                 Log("selling: kept %s x%d: %s", game::Name(items[n].form).c_str(), items[n].count, plan.why[n]);
-        int got = game::TakeCaps(merchant.container, owed);
-        if (got != owed)
-            Log("selling: the merchant paid %d of %d caps", got, owed);
-        game::RefreshBarter();
-        Say("sold " + std::to_string(sold) + (sold == 1 ? " item for " : " items for ") + std::to_string(got) + " caps");
+        if (plan.sell.empty())
+        {
+            Log("selling: nothing left to sell");
+            return;
+        }
+        m_sellQueue.clear();
+        m_sellQueue.reserve(plan.sell.size());
+        for (size_t index : plan.sell)
+            m_sellQueue.push_back(items[index]);
+        m_sellNext = 0;
+        m_sellContainer = merchant.container;
+        m_sellBefore = -1;
+        m_sellWaits = 0;
+        m_sold = m_owed = m_paid = 0;
+        m_sellState = 4;
+    }
+
+    void Domovoi::SellStep()
+    {
+        if (!game::BarterOpen())
+        {
+            FinishSelling("the barter menu closed while selling");
+            return;
+        }
+        if (m_sellBefore >= 0)
+        {
+            CountSold();
+            return;
+        }
+        if (m_sellNext >= m_sellQueue.size())
+        {
+            FinishSelling(nullptr);
+            return;
+        }
+        const SellItem& item = m_sellQueue[m_sellNext];
+        int before = game::ItemCount(item.form);
+        int handed = before > 0 ? game::MoveStack(item, m_sellContainer) : 0;
+        if (handed <= 0)
+        {
+            Log("selling: %s (%08X) could not be moved (%d, %d carried)", game::Name(item.form).c_str(), item.form,
+                handed, before);
+            ++m_sellNext;
+            return;
+        }
+        m_sellBefore = before;
+        m_sellWaits = 0;
+    }
+
+    // A frame after the move: the items that left the inventory are paid at once, from the merchant's caps
+    void Domovoi::CountSold()
+    {
+        const SellItem& item = m_sellQueue[m_sellNext];
+        int now = game::ItemCount(item.form);
+        int moved = now >= 0 ? m_sellBefore - now : 0;
+        if (moved <= 0 && ++m_sellWaits < kSellCountFrames && m_sellState == 4)
+            return;
+        m_sellBefore = -1;
+        ++m_sellNext;
+        if (moved <= 0)
+        {
+            Log("selling: %s (%08X) did not leave the inventory", game::Name(item.form).c_str(), item.form);
+            return;
+        }
+        // Never pay for more than the plan counted (a stack the game merged with another one)
+        int owed = StackPrice(item, (std::min)(moved, item.count));
+        int paid = game::TakeCaps(m_sellContainer, owed);
+        m_sold += moved;
+        m_owed += owed;
+        m_paid += paid;
+        Log("selling: %s x%d (condition %.0f %%, value %d) for %d caps%s", game::Name(item.form).c_str(), moved,
+            item.health * 100.0f, item.value, paid, paid == owed ? "" : " (less than owed)");
+        if (paid < owed)
+            m_sellNext = m_sellQueue.size();  // the merchant has run out of caps: nothing more is given away
+    }
+
+    void Domovoi::FinishSelling(const char* why)
+    {
+        if (m_sellBefore >= 0)
+        {
+            m_sellWaits = kSellCountFrames;  // count now, whatever it shows
+            CountSold();
+        }
+        if (why)
+            Log("selling: %s", why);
+        if (m_sold > 0 || m_owed > 0)
+        {
+            Log("selling: %d items for %d caps (owed %d)", m_sold, m_paid, m_owed);
+            if (game::BarterOpen())
+                game::RefreshBarter();
+            Say("sold " + std::to_string(m_sold) + (m_sold == 1 ? " item for " : " items for ") + std::to_string(m_paid) +
+                " caps");
+            if (m_paid != m_owed)
+                Say("the merchant paid " + std::to_string(m_paid) + " of " + std::to_string(m_owed) + " caps");
+        }
+        else
+            Log("selling: nothing sold");
+        std::vector<SellItem>().swap(m_sellQueue);
+        m_sellNext = 0;
+        m_sellBefore = -1;
+        m_sellState = 3;
     }
 
     void Domovoi::EndBarter()
     {
+        if (m_sellState == 4)
+            FinishSelling("the barter menu closed while selling");
         if (m_sellState == 2)
         {
             Log("selling: the question went away unanswered");

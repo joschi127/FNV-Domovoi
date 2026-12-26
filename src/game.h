@@ -105,8 +105,8 @@ namespace domovoi::game
     // The weapons, armor and misc items the player carries, one entry per stack, with everything but price, hotkey and
     // listed filled in; also whether the player has Power Armor Training
     bool ReadSellItems(std::vector<SellItem>& items, bool& powerArmorTraining);
-    // Moves the stack of <item> (same mods, condition nearest, not equipped) from the player to <container>; the items
-    // moved (0: none, -1: the call failed)
+    // Moves the stack of <item> (same mods, condition nearest, not equipped) from the player to <container>: 1 handed
+    // over (count the items with ItemCount on a later frame), 0 no stack fits, -1 the call failed
     int MoveStack(const SellItem& item, uint32_t container);
     // Moves up to <caps> caps from <container> to the player; the caps moved
     int TakeCaps(uint32_t container, int caps);
