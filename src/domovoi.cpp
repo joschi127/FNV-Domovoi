@@ -40,6 +40,7 @@ namespace domovoi
     {
         OnLeaveGame();
         m_carryCheckAt = m_frame + kAfterLoadFrames;
+        m_hotkeysAt = m_frame + kAfterLoadFrames;  // the quick wheel once after loading (if [Hotkeys] is on)
         if (m_ini.Get().enabled && m_ini.Get().tidyAfterLoad)
         {
             m_tidyAt = m_frame + kAfterLoadFrames;
@@ -61,6 +62,7 @@ namespace domovoi
         m_weaponHoldBack = 0;
         m_closeLevelUpAt = 0;
         m_carryCheckAt = 0;
+        m_hotkeysAt = 0;
         m_refused.clear();
     }
 
@@ -73,13 +75,14 @@ namespace domovoi
             if (m_ini.Refresh())
             {
                 const Settings& s = m_ini.Get();
-                char line[384];
+                char line[448];
                 std::snprintf(line, sizeof(line), "settings: %s, messages %d (%.0f s), character %d (build %s%s, close after %.1f s), equip %d "
                     "(margin %.1f, clothing guard DT %.0f; after container %d, barter %d, sleep/wait %d), weapons %d (better %.2f, %d magazines, "
-                    "%d rounds, hold %d s, out of ammo %d)", s.enabled ? "on" : "off",
+                    "%d rounds, hold %d s, out of ammo %d), quick wheel %d", s.enabled ? "on" : "off",
                     s.messages, s.messageSeconds, s.character, s.build.c_str(), KnownBuild(s.build) ? "" : ": unknown, level-ups left "
                     "to the player", s.levelUpCloseDelay, s.equip, s.margin, s.clothingGuardDT, s.afterContainer, s.afterBarter, s.afterSleepWait, s.weapons,
-                    s.weaponBetter, s.weaponMinMagazines, s.weaponMinRounds, s.weaponHoldSeconds, s.weaponOutOfAmmo);
+                    s.weaponBetter, s.weaponMinMagazines, s.weaponMinRounds, s.weaponHoldSeconds, s.weaponOutOfAmmo,
+                    s.hotkeys);
                 m_carryCheckAt = m_frame + 1;  // the value may have changed
                 if (m_settingsLine != line)
                 {
@@ -101,7 +104,7 @@ namespace domovoi
             if (menu != m_menu)
             {
                 m_menu = menu;
-                const bool tidies = s.equip || s.weapons;
+                const bool tidies = s.equip || s.weapons || s.hotkeys;
                 if (tidies && menu == game::kMenuContainer && s.afterContainer)
                     m_tidyWanted = "after a container";
                 else if (tidies && menu == game::kMenuBarter && s.afterBarter)
@@ -176,6 +179,17 @@ namespace domovoi
                 Tidy(why);
             if (s.weapons)
                 TidyWeapons(why);
+            if (s.hotkeys)
+            {
+                m_hotkeysAt = 0;
+                TidyHotkeys(why);
+            }
+        }
+        if (m_hotkeysAt && m_frame >= m_hotkeysAt && m_frame % kMenuCheckFrames == 5 && game::CalmMoment())
+        {
+            m_hotkeysAt = 0;
+            if (s.hotkeys)
+                TidyHotkeys("after loading");
         }
     }
 
@@ -478,5 +492,63 @@ namespace domovoi
             c.form ? (c.otherKind ? "another of the same skill" : "another of the same kind") : "nothing to switch to");
         if (c.form)
             SwitchWeapon(c, items);
+    }
+
+    void Domovoi::TidyHotkeys(const char* why)
+    {
+        if (!game::HotkeysReady())
+        {
+            Log("quick wheel (%s): the script functions did not compile; off", why);
+            return;
+        }
+        Hotkeys current{};
+        std::vector<WeaponItem> weapons;
+        if (!game::ReadHotkeys(current) || !game::ReadWeapons(weapons))
+        {
+            Log("quick wheel (%s): hotkeys or weapons can't be read", why);
+            return;
+        }
+        // Grenades: how many, and how hard they hit (only read for them)
+        for (WeaponItem& w : weapons)
+            if (w.type == kGrenade)
+            {
+                w.count = (std::max)(0, game::ItemCount(w.form));
+                w.blast = game::GrenadeBlast(w.form);
+                Log("  grenade %08X count %d blast %.0f DPS %.1f", w.form, w.count, w.blast, w.dps);
+            }
+        std::vector<AidItem> aid;
+        for (uint32_t form : HealingAid())
+        {
+            int count = game::ItemCount(form);
+            if (count > 0)
+                aid.push_back({form, count});
+        }
+        const HotkeyLayout& layout = m_ini.Get().hotkeyLayout;
+        Hotkeys want = ChooseHotkeys(weapons, aid, layout, current);
+        std::string text;
+        int changes = 0, failed = 0;
+        for (const HotkeyCell& cell : HotkeyCells())
+        {
+            const int slot = cell.slot;
+            if (want[slot] == current[slot])
+                continue;
+            bool ok = want[slot] ? game::SetHotkey(slot, want[slot]) : game::ClearHotkey(slot);
+            Log("quick wheel (%s): %s (slot %d, %s) %08X -> %08X%s", why, cell.title, slot,
+                HotkeyKindName(layout[slot]), current[slot], want[slot], ok ? "" : " FAILED");
+            if (!ok)
+            {
+                ++failed;
+                continue;
+            }
+            ++changes;
+            if (changes <= 3)
+                text += (text.empty() ? "" : ", ") + std::string(cell.title) + " " +
+                    (want[slot] ? game::Name(want[slot]) : std::string("empty"));
+        }
+        Log("quick wheel (%s): %d change(s), %d failed", why, changes, failed);
+        if (changes > 3)
+            Say("quick wheel: " + std::to_string(changes) + " cells updated");
+        else if (changes)
+            Say("quick wheel: " + text);
     }
 }

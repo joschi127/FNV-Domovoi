@@ -47,6 +47,7 @@ namespace domovoi::game
         {
             kActiveMenu, kCalm, kLevel, kSkills, kMenuSkillPoints, kMenuPerks, kPerks, kAddPerk, kPage, kClearPoints,
             kArmor, kPowerArmorTraining, kEquip, kWorn, kName, kWeapons, kWeaponInHand, kEquipWeapon, kCarryWeight,
+            kHotkeys, kSetHotkey, kClearHotkey, kItemCount, kBlast,
             kAddSkillFirst,  // one per skill
             kCount = kAddSkillFirst + kSkillCount
         };
@@ -268,6 +269,31 @@ namespace domovoi::game
                 " endif\n"
                 "loop\n"
                 "SetFunctionValue iDone")};
+            // The quick wheel: xNVSE's hotkey commands take the game's slot + 1 (1..8)
+            g_functions[kHotkeys] = {"Hotkeys", Fn("",
+                "array_var aOut\nref rH\nint iI\n"
+                "let aOut := ar_Construct \"array\"\n"
+                "let iI := 1\n"
+                "while iI <= 8\n"
+                " let rH := GetHotkeyItem iI\n"
+                " ar_Append aOut rH\n"
+                " let iI += 1\n"
+                "loop\n"
+                "SetFunctionValue aOut")};
+            g_functions[kSetHotkey] = {"SetHotkey", Fn("int iKey, ref rItem",
+                "ref rH\nSetHotkeyItem iKey rItem\nlet rH := GetHotkeyItem iKey\nSetFunctionValue (rH == rItem)")};
+            g_functions[kClearHotkey] = {"ClearHotkey", Fn("int iKey",
+                "ref rH\nClearHotkey iKey\nlet rH := GetHotkeyItem iKey\nif rH\n SetFunctionValue 0\nelse\n"
+                " SetFunctionValue 1\nendif")};
+            g_functions[kItemCount] = {"ItemCount", Fn("ref rItem", "SetFunctionValue (player.GetItemCount rItem)")};
+            // The damage of a grenade's explosion (JIP: projectile -> explosion -> trait 1, damage); the game's damage
+            // per second leaves it out
+            g_functions[kBlast] = {"Blast", Fn("ref rBase",
+                "ref rProj\nref rExp\nfloat fBlast\n"
+                "let rProj := GetWeaponProjectile rBase\n"
+                "if rProj\n let rExp := GetProjectileExplosion rProj\n"
+                " if rExp\n  let fBlast := GetExplosionTraitNumeric rExp 1\n endif\nendif\n"
+                "SetFunctionValue fBlast")};
             g_functions[kWorn] = {"Worn", Fn("ref rItem", "SetFunctionValue (player.GetEquipped rItem)")};
             g_functions[kName] = {"Name", Fn("ref rForm", "SetFunctionValue $rForm")};
             // SetAV on a player's skill sets the part of the base value that level-ups add (c107, c107b): read that
@@ -314,6 +340,13 @@ namespace domovoi::game
         {
             Script* script = g_functions[id].script;
             return script && Player() && form && g_script->CallFunction(script, Player(), nullptr, &result, 1, form);
+        }
+
+        bool CallIntForm(Id id, Element& result, int arg, TESForm* form)
+        {
+            Script* script = g_functions[id].script;
+            return script && Player() &&
+                g_script->CallFunction(script, Player(), nullptr, &result, 2, reinterpret_cast<void*>(arg), form);
         }
 
         bool CallFormFloat(Id id, Element& result, TESForm* form, float value)
@@ -593,6 +626,60 @@ namespace domovoi::game
         Element result;
         return CallFormFloatInt(kEquipWeapon, result, LookupForm(form), health, static_cast<int>(mods)) &&
             result.GetNumber() > 0;
+    }
+
+    bool ReadHotkeys(Hotkeys& forms)
+    {
+        forms.fill(0);
+        Element result;
+        if (!Call(kHotkeys, result))
+            return false;
+        std::vector<Element> values = Elements(result);
+        if (values.size() != kHotkeySlots)
+            return false;
+        for (int slot = 0; slot < kHotkeySlots; ++slot)
+            forms[slot] = values[slot].GetFormID();
+        return true;
+    }
+
+    bool SetHotkey(int slot, uint32_t form)
+    {
+        Element result;
+        return slot >= 0 && slot < kHotkeySlots && CallIntForm(kSetHotkey, result, slot + 1, LookupForm(form)) &&
+            result.GetNumber() > 0;
+    }
+
+    bool ClearHotkey(int slot)
+    {
+        Element result;
+        return slot >= 0 && slot < kHotkeySlots && CallInt(kClearHotkey, result, slot + 1) && result.GetNumber() > 0;
+    }
+
+    int ItemCount(uint32_t form)
+    {
+        Element result;
+        TESForm* f = LookupForm(form);
+        if (!f)
+            return 0;  // not in the load order
+        if (!CallForm(kItemCount, result, f) || result.GetType() != Element::kType_Numeric)
+            return -1;
+        return static_cast<int>(result.GetNumber());
+    }
+
+    float GrenadeBlast(uint32_t form)
+    {
+        Element result;
+        if (!CallForm(kBlast, result, LookupForm(form)) || result.GetType() != Element::kType_Numeric)
+            return 0;
+        return static_cast<float>(result.GetNumber());
+    }
+
+    bool HotkeysReady()
+    {
+        for (Id id : {kHotkeys, kSetHotkey, kClearHotkey, kItemCount})
+            if (!g_functions[id].script)
+                return false;
+        return true;
     }
 
     std::string Name(uint32_t form)

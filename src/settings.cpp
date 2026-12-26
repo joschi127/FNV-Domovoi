@@ -58,6 +58,13 @@ namespace domovoi
         s.weaponMinRounds = std::atoi(Read(m_path, "Weapons", "iMinRounds", "20").c_str());
         s.weaponHoldSeconds = std::atoi(Read(m_path, "Weapons", "iHoldSeconds", "120").c_str());
         s.weaponOutOfAmmo = Flag(m_path, "Weapons", "bOutOfAmmo", s.weaponOutOfAmmo);
+        s.hotkeys = Flag(m_path, "Hotkeys", "bEnabled", s.hotkeys);
+        for (const HotkeyCell& cell : HotkeyCells())
+        {
+            std::string key = std::string("s") + cell.key;
+            s.hotkeyLayout[cell.slot] = HotkeyKindFromName(
+                Read(m_path, "Hotkeys", key.c_str(), HotkeyKindName(cell.kind)), cell.kind);
+        }
         s.carryWeight = std::atoi(Read(m_path, "Character", "iCarryWeight", "0").c_str());
         s.tidyAfterLoad = Flag(m_path, "Test", "bTidyAfterLoad", s.tidyAfterLoad);
         s.tidyNow = Flag(m_path, "Test", "bTidyNow", s.tidyNow);

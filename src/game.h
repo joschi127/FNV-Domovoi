@@ -69,6 +69,19 @@ namespace domovoi::game
     // Puts the stack of <form> with these mods and the condition nearest <health> in the hand (next frame)
     bool EquipWeapon(uint32_t form, float health, uint32_t mods);
 
+    // -------- Quick wheel (the game's hotkeys) --------
+    // The forms on the 8 hotkey slots (0-based slots as the game stores them; 0: empty)
+    bool ReadHotkeys(Hotkeys& forms);
+    // Puts <form> (in the player's inventory) on a slot; true if the slot holds it afterwards
+    bool SetHotkey(int slot, uint32_t form);
+    bool ClearHotkey(int slot);
+    // How many of <form> the player carries (0 also when the form is not in the load order; -1: the call failed)
+    int ItemCount(uint32_t form);
+    // Damage of a grenade's explosion (0 if none or unknown)
+    float GrenadeBlast(uint32_t form);
+    // The hotkey script functions compiled
+    bool HotkeysReady();
+
     // A form's name as the game shows it ("Leather Armor"); "?" if unknown
     std::string Name(uint32_t form);
 

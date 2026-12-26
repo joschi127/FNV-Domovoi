@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "rules.h"
+
 #include <string>
 
 namespace domovoi
@@ -31,6 +33,9 @@ namespace domovoi
         int weaponMinRounds = 20;
         int weaponHoldSeconds = 120;
         bool weaponOutOfAmmo = true;
+        // Quick wheel: fill the game's hotkey slots (FNVVR's quick wheel) with the best items; off by default
+        bool hotkeys = false;
+        HotkeyLayout hotkeyLayout = DefaultHotkeyLayout();
         // Carry weight: raised once per character to at least this (0: off); ModAV, so it stays in the save
         int carryWeight = 0;
         // Test aids

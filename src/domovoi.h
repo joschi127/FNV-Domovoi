@@ -33,6 +33,7 @@ namespace domovoi
         void Verify();
         void TidyWeapons(const char* why);
         void CheckAmmo();
+        void TidyHotkeys(const char* why);
         void SwitchWeapon(const WeaponChange& change, const std::vector<WeaponItem>& items);
 
         SettingsFile m_ini;
@@ -57,6 +58,7 @@ namespace domovoi
         uint32_t m_emptyTried = 0;        // out-of-ammo switch already tried for this weapon (until it has ammo again)
         uint64_t m_weaponHoldUntil = 0;   // no switch back to m_weaponHoldBack before this time (GetTickCount64)
         uint32_t m_weaponHoldBack = 0;    // the weapon the last switch put away
+        uint64_t m_hotkeysAt = 0;         // fill the quick wheel at the first calm moment from this frame on (0: no)
         uint64_t m_carryCheckAt = 0;      // check the carry weight from this frame on (0: nothing pending)
         uint64_t m_closeLevelUpAt = 0;    // close the filled level-up menu at this time (GetTickCount64; 0: nothing)
         std::string m_closeLevelUpText;   // the message once it closed
