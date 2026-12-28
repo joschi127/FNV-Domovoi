@@ -226,8 +226,9 @@ Off by default (`[Selling] bEnabled=0`).
 ## Wear (optional)
 
 - `[Character] fWeaponWear` and `fArmorWear` (1 = the game's wear, 0 = none, 0.5 = half). After every load and when
-  the INI changes, Domovoi sets the game settings that take condition from items: `fDamageWeaponMult` and
-  `fDamageToWeaponValue` (weapons; the per-type `fDamageToWeapon...Mult` are -1 in the game, "not used", and stay
-  untouched) and `fDamageToArmorPercentage` (armor) to the game's own value times the factor. The game's values are read
-  once, before the first change, so mods that change them are respected. Game settings are not kept in the save: with
-  1 (or without Domovoi) the game's wear is back. Items that are already worn stay as they are.
+  the INI changes, Domovoi sets the game settings that take condition from items: `fDamageToWeaponValue` (weapons; the
+  per-type `fDamageToWeapon...Mult` are -1 in the game, "not used", and stay untouched; `fDamageWeaponMult` is combat
+  damage, not wear, and is never touched) and `fDamageToArmorPercentage` (armor) to the game's own value times the
+  factor. The game's values are read once, before the first change, so mods that change them are respected. Game
+  settings are not kept in the save: with 1 (or without Domovoi) the game's wear is back. Items that are already worn
+  stay as they are.

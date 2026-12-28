@@ -634,7 +634,7 @@ namespace domovoi::game
         return Number(kCalm, 0) != 0;
     }
 
-    const char* const kWearNames[kWearSettings] = {"fDamageWeaponMult", "fDamageToWeaponValue", "fDamageToWeaponGunMult",
+    const char* const kWearNames[kWearSettings] = {"fDamageToWeaponValue", "fDamageToWeaponGunMult",
         "fDamageToWeaponEnergyMult", "fDamageToWeaponLauncherMult", "fDamageToWeaponMeleeMult", "fDamageToArmorPercentage"};
 
     bool GetWear(int index, float& value)

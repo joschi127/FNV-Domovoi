@@ -38,9 +38,10 @@ namespace domovoi::game
     // Raises the carry weight by bonus if it is below bonus: the carry weight before, negative if nothing was done,
     // 0 if the call failed
     int RaiseCarryWeight(int bonus);
-    // Wear settings of the game (not kept in the save): 0-5 weapons, 6 armor. A negative value (the game keeps -1 in
-    // the per-type multipliers) means "not used" and is left alone
-    constexpr int kWearSettings = 7, kWearArmor = 6;
+    // Wear settings of the game (not kept in the save): 0-4 weapons, 5 armor. A negative value (the game keeps -1 in
+    // the per-type multipliers) means "not used" and is left alone. Never touch fDamageWeaponMult (that scales combat
+    // weapon damage, not weapon wear).
+    constexpr int kWearSettings = 6, kWearArmor = 5;
     extern const char* const kWearNames[kWearSettings];
     bool GetWear(int index, float& value);
     bool SetWear(int index, float value);

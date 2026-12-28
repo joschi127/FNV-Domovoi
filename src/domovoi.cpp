@@ -622,8 +622,8 @@ namespace domovoi
                     return;
                 }
             m_wearKnown = true;
-            Log("wear: the game's values %.3f %.3f %.3f %.3f %.3f %.3f, armor %.3f", m_wearOriginal[0], m_wearOriginal[1],
-                m_wearOriginal[2], m_wearOriginal[3], m_wearOriginal[4], m_wearOriginal[5], m_wearOriginal[6]);
+            Log("wear: the game's values %.3f %.3f %.3f %.3f %.3f, armor %.3f", m_wearOriginal[0], m_wearOriginal[1],
+                m_wearOriginal[2], m_wearOriginal[3], m_wearOriginal[4], m_wearOriginal[5]);
             std::string unused;
             for (int i = 0; i < game::kWearSettings; ++i)
                 if (m_wearOriginal[i] < 0.0f)
